@@ -811,6 +811,8 @@ export default function QualityControlManagementPage() {
                                         <input
                                             type="number"
                                             step="0.001"
+                                            min="0.0001"
+                                            onKeyDown={e => ['-', 'e', 'E', '+'].includes(e.key) && e.preventDefault()}
                                             className="form-control form-control-lg fw-bold"
                                             placeholder="Ví dụ: 5.52"
                                             value={measuredValue}
@@ -946,6 +948,8 @@ export default function QualityControlManagementPage() {
                                             <input
                                                 type="number"
                                                 step="0.001"
+                                                min="0.0001"
+                                                onKeyDown={e => ['-', 'e', 'E', '+'].includes(e.key) && e.preventDefault()}
                                                 className="form-control fw-bold"
                                                 placeholder="5.5"
                                                 value={newLotForm.targetMean}
@@ -958,6 +962,8 @@ export default function QualityControlManagementPage() {
                                             <input
                                                 type="number"
                                                 step="0.001"
+                                                min="0.0001"
+                                                onKeyDown={e => ['-', 'e', 'E', '+'].includes(e.key) && e.preventDefault()}
                                                 className="form-control fw-bold"
                                                 placeholder="0.25"
                                                 value={newLotForm.targetStandardDeviation}

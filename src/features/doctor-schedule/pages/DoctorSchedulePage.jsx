@@ -116,7 +116,7 @@ export default function DoctorSchedulePage() {
   const [fromDate, setFromDate] = useState(() => toIsoDateStr(getMonday(new Date())));
   const [toDate, setToDate] = useState(() => toIsoDateStr(addDays(getMonday(new Date()), 6)));
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
+  const [pageSize, setPageSize] = useState(250);
 
   const [rooms, setRooms] = useState([]);
   const [staffList, setStaffList] = useState([]);
@@ -201,7 +201,7 @@ export default function DoctorSchedulePage() {
         roomId: roomIdFilter.trim() || undefined,
         fromDate: fromDate || undefined,
         toDate: toDate || undefined,
-        employeeId: canManageShifts ? undefined : (currentUserId || undefined),
+        employeeId: canViewAllShifts ? undefined : (currentUserId || undefined),
         page,
         pageSize
       });
@@ -215,7 +215,7 @@ export default function DoctorSchedulePage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedKeyword, shiftTypeFilter, statusFilter, roomIdFilter, fromDate, toDate, page, pageSize]);
+  }, [debouncedKeyword, shiftTypeFilter, statusFilter, roomIdFilter, fromDate, toDate, page, pageSize, canViewAllShifts, currentUserId]);
 
   useEffect(() => {
     loadShifts();

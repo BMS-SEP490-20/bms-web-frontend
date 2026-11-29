@@ -78,15 +78,15 @@ function formatPanicBadge(p) {
 }
 
 const DEFAULT_PARAMS = [
-  { code: 'WBC', name: 'WBC · Số lượng bạch cầu', value: 0, unit: '10⁹/L', refLow: 4.0, refHigh: 10.0, criticalLow: 1.5, criticalHigh: 30.0 },
-  { code: 'RBC', name: 'RBC · Số lượng hồng cầu', value: 0, unit: '10¹²/L', refLow: 4.0, refHigh: 5.5, criticalLow: 2.0, criticalHigh: 7.0 },
-  { code: 'HGB', name: 'HGB · Nồng độ Hemoglobin', value: 0, unit: 'g/L', refLow: 120.0, refHigh: 165.0, criticalLow: 60.0, criticalHigh: 200.0 },
-  { code: 'HCT', name: 'HCT · Dung tích hồng cầu (Hematocrit)', value: 0, unit: '%', refLow: 35.0, refHigh: 50.0, criticalLow: 20.0, criticalHigh: 60.0 },
-  { code: 'MCV', name: 'MCV · Thể tích trung bình hồng cầu', value: 0, unit: 'fL', refLow: 80.0, refHigh: 100.0, criticalLow: 60.0, criticalHigh: 120.0 },
-  { code: 'PLT', name: 'PLT · Số lượng tiểu cầu', value: 0, unit: '10⁹/L', refLow: 150, refHigh: 400, criticalLow: 20, criticalHigh: 1000 },
-  { code: 'GLU', name: 'GLU · Đường huyết đói (Glucose)', value: 0, unit: 'mmol/L', refLow: 3.9, refHigh: 6.4, criticalLow: 2.2, criticalHigh: 25.0 },
-  { code: 'K', name: 'K⁺ · Kali máu (Potassium)', value: 0, unit: 'mmol/L', refLow: 3.5, refHigh: 5.0, criticalLow: 2.5, criticalHigh: 6.5 },
-  { code: 'NA', name: 'Na⁺ · Natri máu (Sodium)', value: 0, unit: 'mmol/L', refLow: 135.0, refHigh: 145.0, criticalLow: 120.0, criticalHigh: 160.0 }
+  { code: 'WBC', name: 'WBC · Số lượng bạch cầu', value: '', unit: '10⁹/L', refLow: 4.0, refHigh: 10.0, criticalLow: 1.5, criticalHigh: 30.0 },
+  { code: 'RBC', name: 'RBC · Số lượng hồng cầu', value: '', unit: '10¹²/L', refLow: 4.0, refHigh: 5.5, criticalLow: 2.0, criticalHigh: 7.0 },
+  { code: 'HGB', name: 'HGB · Nồng độ Hemoglobin', value: '', unit: 'g/L', refLow: 120.0, refHigh: 165.0, criticalLow: 60.0, criticalHigh: 200.0 },
+  { code: 'HCT', name: 'HCT · Dung tích hồng cầu (Hematocrit)', value: '', unit: '%', refLow: 35.0, refHigh: 50.0, criticalLow: 20.0, criticalHigh: 60.0 },
+  { code: 'MCV', name: 'MCV · Thể tích trung bình hồng cầu', value: '', unit: 'fL', refLow: 80.0, refHigh: 100.0, criticalLow: 60.0, criticalHigh: 120.0 },
+  { code: 'PLT', name: 'PLT · Số lượng tiểu cầu', value: '', unit: '10⁹/L', refLow: 150, refHigh: 400, criticalLow: 20, criticalHigh: 1000 },
+  { code: 'GLU', name: 'GLU · Đường huyết đói (Glucose)', value: '', unit: 'mmol/L', refLow: 3.9, refHigh: 6.4, criticalLow: 2.2, criticalHigh: 25.0 },
+  { code: 'K', name: 'K⁺ · Kali máu (Potassium)', value: '', unit: 'mmol/L', refLow: 3.5, refHigh: 5.0, criticalLow: 2.5, criticalHigh: 6.5 },
+  { code: 'NA', name: 'Na⁺ · Natri máu (Sodium)', value: '', unit: 'mmol/L', refLow: 135.0, refHigh: 145.0, criticalLow: 120.0, criticalHigh: 160.0 }
 ];
 
 /** Chỉ số đơn / panel → form nhập KQ (theo y lệnh, không luôn CBC mặc định). */
@@ -101,18 +101,18 @@ const ANALYTE_LIBRARY = {
   GLUCOSE: DEFAULT_PARAMS[6],
   K: DEFAULT_PARAMS[7],
   NA: DEFAULT_PARAMS[8],
-  'ANTI-TPO': { code: 'ANTI-TPO', name: 'Anti-TPO · Kháng thể kháng peroxidase tuyến giáp', value: 0, unit: 'IU/mL', refLow: 0, refHigh: 34, criticalLow: null, criticalHigh: null },
-  ANTI_TPO: { code: 'ANTI-TPO', name: 'Anti-TPO · Kháng thể kháng peroxidase tuyến giáp', value: 0, unit: 'IU/mL', refLow: 0, refHigh: 34, criticalLow: null, criticalHigh: null },
-  ALT: { code: 'ALT', name: 'ALT · Alanine aminotransferase', value: 0, unit: 'U/L', refLow: 7, refHigh: 56, criticalLow: null, criticalHigh: 1000 },
-  AST: { code: 'AST', name: 'AST · Aspartate aminotransferase', value: 0, unit: 'U/L', refLow: 10, refHigh: 40, criticalLow: null, criticalHigh: 1000 },
-  GGT: { code: 'GGT', name: 'GGT · Gamma-glutamyl transferase', value: 0, unit: 'U/L', refLow: 9, refHigh: 48, criticalLow: null, criticalHigh: null },
-  FERRITIN: { code: 'FERRITIN', name: 'Ferritin · Ferritin huyết thanh', value: 0, unit: 'ng/mL', refLow: 24, refHigh: 336, criticalLow: null, criticalHigh: null },
-  TSH: { code: 'TSH', name: 'TSH · Thyroid stimulating hormone', value: 0, unit: 'mIU/L', refLow: 0.4, refHigh: 4.0, criticalLow: null, criticalHigh: null },
-  FT4: { code: 'FT4', name: 'FT4 · Free thyroxine', value: 0, unit: 'ng/dL', refLow: 0.8, refHigh: 1.8, criticalLow: null, criticalHigh: null },
-  CRP: { code: 'CRP', name: 'CRP · C-reactive protein', value: 0, unit: 'mg/L', refLow: 0, refHigh: 5, criticalLow: null, criticalHigh: null },
-  HBA1C: { code: 'HBA1C', name: 'HbA1c · Hemoglobin A1c', value: 0, unit: '%', refLow: 4.0, refHigh: 5.6, criticalLow: null, criticalHigh: null },
-  CREA: { code: 'CREA', name: 'Creatinine · Creatinin huyết thanh', value: 0, unit: 'µmol/L', refLow: 62, refHigh: 106, criticalLow: null, criticalHigh: null },
-  UREA: { code: 'UREA', name: 'Urea · Urê huyết', value: 0, unit: 'mmol/L', refLow: 2.5, refHigh: 7.5, criticalLow: null, criticalHigh: null }
+  'ANTI-TPO': { code: 'ANTI-TPO', name: 'Anti-TPO · Kháng thể kháng peroxidase tuyến giáp', value: '', unit: 'IU/mL', refLow: 0, refHigh: 34, criticalLow: null, criticalHigh: null },
+  ANTI_TPO: { code: 'ANTI-TPO', name: 'Anti-TPO · Kháng thể kháng peroxidase tuyến giáp', value: '', unit: 'IU/mL', refLow: 0, refHigh: 34, criticalLow: null, criticalHigh: null },
+  ALT: { code: 'ALT', name: 'ALT · Alanine aminotransferase', value: '', unit: 'U/L', refLow: 7, refHigh: 56, criticalLow: null, criticalHigh: 1000 },
+  AST: { code: 'AST', name: 'AST · Aspartate aminotransferase', value: '', unit: 'U/L', refLow: 10, refHigh: 40, criticalLow: null, criticalHigh: 1000 },
+  GGT: { code: 'GGT', name: 'GGT · Gamma-glutamyl transferase', value: '', unit: 'U/L', refLow: 9, refHigh: 48, criticalLow: null, criticalHigh: null },
+  FERRITIN: { code: 'FERRITIN', name: 'Ferritin · Ferritin huyết thanh', value: '', unit: 'ng/mL', refLow: 24, refHigh: 336, criticalLow: null, criticalHigh: null },
+  TSH: { code: 'TSH', name: 'TSH · Thyroid stimulating hormone', value: '', unit: 'mIU/L', refLow: 0.4, refHigh: 4.0, criticalLow: null, criticalHigh: null },
+  FT4: { code: 'FT4', name: 'FT4 · Free thyroxine', value: '', unit: 'ng/dL', refLow: 0.8, refHigh: 1.8, criticalLow: null, criticalHigh: null },
+  CRP: { code: 'CRP', name: 'CRP · C-reactive protein', value: '', unit: 'mg/L', refLow: 0, refHigh: 5, criticalLow: null, criticalHigh: null },
+  HBA1C: { code: 'HBA1C', name: 'HbA1c · Hemoglobin A1c', value: '', unit: '%', refLow: 4.0, refHigh: 5.6, criticalLow: null, criticalHigh: null },
+  CREA: { code: 'CREA', name: 'Creatinine · Creatinin huyết thanh', value: '', unit: 'µmol/L', refLow: 62, refHigh: 106, criticalLow: null, criticalHigh: null },
+  UREA: { code: 'UREA', name: 'Urea · Urê huyết', value: '', unit: 'mmol/L', refLow: 2.5, refHigh: 7.5, criticalLow: null, criticalHigh: null }
 };
 
 const CBC_PANEL_CODES = new Set(['CBC', 'CBC-01', 'HUYETDO', 'HUYẾT ĐỒ', 'PKG-CBC', 'COMPLETEBLOODCOUNT']);

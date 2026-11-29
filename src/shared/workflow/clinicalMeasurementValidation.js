@@ -11,7 +11,7 @@
 
 export const CLINICAL_MEASUREMENT_RULES = Object.freeze({
   RBC: { min: 0.5, max: 12.0, allowZero: false, unit: 'T/L' },
-  HGB: { min: 15, max: 260, allowZero: false, unit: 'g/L' },
+  HGB: { min: 25, max: 260, allowZero: false, unit: 'g/L' },
   HCT: { min: 5, max: 85, allowZero: false, unit: '%' },
   MCV: { min: 40, max: 160, allowZero: false, unit: 'fL' },
   MCH: { min: 10, max: 60, allowZero: false, unit: 'pg' },
@@ -53,6 +53,18 @@ export const CLINICAL_MEASUREMENT_RULES = Object.freeze({
   K: { min: 1.0, max: 12.0, allowZero: false, unit: 'mmol/L' },
   CL: { min: 60, max: 150, allowZero: false, unit: 'mmol/L' },
   CA_ION: { min: 0.3, max: 3.5, allowZero: false, unit: 'mmol/L' },
+  CA_TOTAL: { min: 0.5, max: 6.0, allowZero: false, unit: 'mmol/L' },
+  MG: { min: 0.1, max: 5.0, allowZero: false, unit: 'mmol/L' },
+
+  TSH: { min: 0.005, max: 150.0, allowZero: false, unit: 'mIU/L' },
+  FT4: { min: 0.5, max: 120.0, allowZero: false, unit: 'pmol/L' },
+  FT3: { min: 0.2, max: 50.0, allowZero: false, unit: 'pmol/L' },
+  FERRITIN: { min: 1.0, max: 20000.0, allowZero: false, unit: 'ng/mL' },
+  LDH: { min: 10.0, max: 25000.0, allowZero: false, unit: 'U/L' },
+  AMYLASE: { min: 1.0, max: 10000.0, allowZero: false, unit: 'U/L' },
+  CK_MB: { min: 0.1, max: 2000.0, allowZero: false, unit: 'U/L' },
+  TROPONIN_I: { min: 0.0, max: 100.0, allowZero: true, unit: 'ng/mL' },
+  D_DIMER: { min: 0.0, max: 50000.0, allowZero: true, unit: 'ng/mL' },
 
   PT_SEC: { min: 5, max: 150, allowZero: false, unit: 's' },
   PT_INR: { min: 0.5, max: 15.0, allowZero: false, unit: 'INR' },
@@ -79,8 +91,8 @@ export function getMeasurementRule(param) {
   }
   const allowZero = param?.refLow !== null && param?.refLow !== undefined && Number(param.refLow) <= 0;
   const max = param?.refHigh && Number(param.refHigh) > 0
-    ? Math.max(Number(param.refHigh) * 20, 1000)
-    : 100000;
+    ? Math.min(Math.max(Number(param.refHigh) * 10, 100), 50000)
+    : 10000;
   return {
     min: allowZero ? 0 : 0.0001,
     max,
@@ -179,6 +191,10 @@ export function validateAllParameters(params, { requireAll = false } = {}) {
       crossErrors.push(
         `Tổng tỷ lệ các dòng bạch cầu (${wbcPresent.join(' + ')}) = ${Number(sum.toFixed(1))}% vượt quá 100%. Vui lòng kiểm tra lại số liệu.`
       );
+    } else if (wbcPresent.length === 5 && sum < 98.0) {
+      crossErrors.push(
+        `Tổng 5 dòng công thức bạch cầu (${wbcPresent.join(' + ')}) = ${Number(sum.toFixed(1))}% quá thấp (< 98%). Vui lòng kiểm tra lại số liệu.`
+      );
     }
   }
 
@@ -192,6 +208,23 @@ export function validateAllParameters(params, { requireAll = false } = {}) {
     crossErrors.push(
       `Albumin (ALB = ${numericByCode.ALB} g/L) không thể lớn hơn Protein toàn phần (TP = ${numericByCode.TP} g/L).`
     );
+  }
+
+  const cholVal = numericByCode.CHOL_T ?? numericByCode.CHOL;
+  if (numericByCode.HDL_C !== undefined && numericByCode.LDL_C !== undefined && cholVal !== undefined) {
+    if (numericByCode.HDL_C + numericByCode.LDL_C > cholVal + 0.5) {
+      crossErrors.push(
+        `Tổng HDL-C + LDL-C (${(numericByCode.HDL_C + numericByCode.LDL_C).toFixed(1)} mmol/L) không thể vượt quá Cholesterol toàn phần (${cholVal.toFixed(1)} mmol/L).`
+      );
+    }
+  }
+
+  if (numericByCode.HGB !== undefined && numericByCode.HCT !== undefined) {
+    if (Math.abs(numericByCode.HCT - numericByCode.HGB * 0.3) > 15.0) {
+      crossErrors.push(
+        `Tương quan HGB (${numericByCode.HGB.toFixed(1)} g/L) và HCT (${numericByCode.HCT.toFixed(1)}%) lệch quá ngưỡng sinh lý cho phép.`
+      );
+    }
   }
 
   const hasErrors = Object.keys(fieldErrors).length > 0 || crossErrors.length > 0;

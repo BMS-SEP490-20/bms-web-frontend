@@ -19,7 +19,12 @@ export const sampleApi = {
     technicianId,
     technicianName,
     handoverBy,
-    handoverById
+    handoverById,
+    identityAndLabelOk = true,
+    correctTubeOk = true,
+    sufficientVolumeOk = true,
+    noHemolysisOrClotOk = true,
+    measuredVolumeMl
   }) {
     const isReject = Boolean(rejectionCode);
     const payload = {
@@ -31,7 +36,12 @@ export const sampleApi = {
       rejectionReason: isReject ? `${rejectionCode}: ${rejectionNote || ''}`.trim() : undefined,
       labRoom: labRoomId || 'LAB-ROOM-01',
       notes: notes || (isReject ? 'Mẫu bị từ chối tiếp nhận tại Lab' : 'Tiếp nhận ống mẫu thành công vào phòng xét nghiệm'),
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      identityAndLabelOk: isReject ? false : Boolean(identityAndLabelOk),
+      correctTubeOk: isReject ? false : Boolean(correctTubeOk),
+      sufficientVolumeOk: isReject ? false : Boolean(sufficientVolumeOk),
+      noHemolysisOrClotOk: isReject ? false : Boolean(noHemolysisOrClotOk),
+      measuredVolumeMl: measuredVolumeMl !== undefined ? Number(measuredVolumeMl) : undefined
     };
 
     try {

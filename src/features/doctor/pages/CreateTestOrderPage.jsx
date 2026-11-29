@@ -25,6 +25,7 @@ import { receptionApi } from "../../reception/api/receptionApi";
 import { getAppointments } from "../../appointment/api/appointmentApi";
 import { medicalRecordApi } from "../api/medicalRecordApi";
 import { getPatientById } from "../../../services/patientService";
+import { validateVitals, blockInvalidNumberKey } from "../../../utils/clinicalValidation";
 
 const CLINICAL_ICD10_LIST = [
   { code: "E11.9", name: "Đái tháo đường typ 2 không biến chứng" },
@@ -601,12 +602,11 @@ export default function CreateTestOrderPage() {
     handleOpenClinicalModal
   ]);
 
-  const bpValid = useMemo(() => {
-    const sys = Number(vitals.systolicBp);
-    const dia = Number(vitals.diastolicBp);
-    if (!sys || !dia) return true;
-    return sys > dia + 15;
-  }, [vitals.systolicBp, vitals.diastolicBp]);
+  const vitalsValidation = useMemo(
+    () => validateVitals(vitals, { requireExamVitals: true }),
+    [vitals]
+  );
+  const bpValid = !vitalsValidation.errors.systolicBp && !vitalsValidation.errors.diastolicBp && !vitalsValidation.errors.bloodPressure;
 
   const selectedTests = useMemo(() => {
     const map = new Map();
@@ -727,8 +727,9 @@ export default function CreateTestOrderPage() {
       setModalError("Vui lòng chọn ít nhất một gói hoặc chỉ số xét nghiệm.");
       return;
     }
-    if (!bpValid) {
-      setModalError("Sinh hiệu không hợp lệ: Huyết áp tâm thu phải lớn hơn tâm trương ít nhất 15 mmHg.");
+    const currentVitalsCheck = validateVitals(vitals, { requireExamVitals: !isDraft });
+    if (!currentVitalsCheck.isValid) {
+      setModalError(`Sinh hiệu không hợp lệ: ${currentVitalsCheck.firstError}`);
       return;
     }
     if (!isDraft && (!clinicalIndication.trim() || clinicalIndication.trim().length < 5)) {
@@ -1387,7 +1388,10 @@ export default function CreateTestOrderPage() {
                     </label>
                     <input
                       type="number"
-                      className="form-control"
+                      min={30}
+                      max={250}
+                      onKeyDown={blockInvalidNumberKey}
+                      className={`form-control ${vitalsValidation.errors.heartRate ? "is-invalid" : ""}`}
                       style={{ height: "36px", padding: "0 10px", fontSize: "13.5px", fontWeight: 600 }}
                       value={vitals.heartRate}
                       disabled={Boolean(dispatchedOrderResult)}
@@ -1404,7 +1408,7 @@ export default function CreateTestOrderPage() {
                         alignItems: "center",
                         height: "36px",
                         backgroundColor: "#F8FAFC",
-                        border: "1px solid #DDE3EA",
+                        border: !bpValid ? "1px solid #DC2626" : "1px solid #DDE3EA",
                         borderRadius: "10px",
                         padding: "0 6px",
                         gap: "4px",
@@ -1412,6 +1416,9 @@ export default function CreateTestOrderPage() {
                     >
                       <input
                         type="number"
+                        min={60}
+                        max={260}
+                        onKeyDown={blockInvalidNumberKey}
                         style={{
                           width: "100%",
                           minWidth: 0,
@@ -1431,6 +1438,9 @@ export default function CreateTestOrderPage() {
                       <span style={{ color: "#94A3B8", fontWeight: 600, fontSize: "13px" }}>/</span>
                       <input
                         type="number"
+                        min={35}
+                        max={150}
+                        onKeyDown={blockInvalidNumberKey}
                         style={{
                           width: "100%",
                           minWidth: 0,
@@ -1456,7 +1466,10 @@ export default function CreateTestOrderPage() {
                     <input
                       type="number"
                       step="0.1"
-                      className="form-control"
+                      min={34.0}
+                      max={43.0}
+                      onKeyDown={blockInvalidNumberKey}
+                      className={`form-control ${vitalsValidation.errors.temperature ? "is-invalid" : ""}`}
                       style={{ height: "36px", padding: "0 10px", fontSize: "13.5px", fontWeight: 600 }}
                       value={vitals.temperature}
                       disabled={Boolean(dispatchedOrderResult)}
@@ -1469,7 +1482,10 @@ export default function CreateTestOrderPage() {
                     </label>
                     <input
                       type="number"
-                      className="form-control"
+                      min={50}
+                      max={100}
+                      onKeyDown={blockInvalidNumberKey}
+                      className={`form-control ${vitalsValidation.errors.spo2 ? "is-invalid" : ""}`}
                       style={{ height: "36px", padding: "0 10px", fontSize: "13.5px", fontWeight: 600 }}
                       value={vitals.spo2}
                       disabled={Boolean(dispatchedOrderResult)}
@@ -1478,9 +1494,18 @@ export default function CreateTestOrderPage() {
                   </div>
                 </div>
 
-                {!bpValid && (
+                {!vitalsValidation.isValid && (
                   <div className="text-danger small mb-2.5 fw-semibold">
-                    Huyết áp tâm thu phải lớn hơn huyết áp tâm trương ít nhất 15 mmHg.
+                    {Object.values(vitalsValidation.errors).map((errMsg, idx) => (
+                      <div key={idx}>• {errMsg}</div>
+                    ))}
+                  </div>
+                )}
+                {vitalsValidation.isValid && vitalsValidation.panicWarnings.length > 0 && (
+                  <div className="alert alert-warning py-1.5 px-2.5 small mb-2.5 fw-semibold">
+                    {vitalsValidation.panicWarnings.map((warnMsg, idx) => (
+                      <div key={idx}>⚠ {warnMsg}</div>
+                    ))}
                   </div>
                 )}
 

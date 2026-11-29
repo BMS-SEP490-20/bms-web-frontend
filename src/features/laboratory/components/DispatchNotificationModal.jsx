@@ -219,9 +219,11 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                                     </label>
                                     <input
                                         type="text"
-                                        className="form-control font-monospace"
+                                        className="form-control font-monospace bg-light text-secondary"
                                         value={testOrderId}
-                                        onChange={(e) => setTestOrderId(e.target.value)}
+                                        readOnly
+                                        tabIndex={-1}
+                                        style={{ cursor: "not-allowed" }}
                                         required
                                     />
                                 </div>
@@ -231,9 +233,11 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                                     </label>
                                     <input
                                         type="text"
-                                        className="form-control font-monospace"
+                                        className="form-control font-monospace bg-light text-secondary"
                                         value={specimenBarcode}
-                                        onChange={(e) => setSpecimenBarcode(e.target.value)}
+                                        readOnly
+                                        tabIndex={-1}
+                                        style={{ cursor: "not-allowed" }}
                                         placeholder="BC-xxx hoặc SMP-xxx"
                                     />
                                 </div>
@@ -246,9 +250,11 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                                     </label>
                                     <input
                                         type="text"
-                                        className="form-control font-monospace"
+                                        className="form-control font-monospace bg-light text-secondary"
                                         value={patientId}
-                                        onChange={(e) => setPatientId(e.target.value)}
+                                        readOnly
+                                        tabIndex={-1}
+                                        style={{ cursor: "not-allowed" }}
                                         required
                                     />
                                 </div>
@@ -258,9 +264,11 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                                     </label>
                                     <input
                                         type="text"
-                                        className="form-control"
+                                        className="form-control bg-light text-secondary"
                                         value={patientName}
-                                        onChange={(e) => setPatientName(e.target.value)}
+                                        readOnly
+                                        tabIndex={-1}
+                                        style={{ cursor: "not-allowed" }}
                                         required
                                     />
                                 </div>
@@ -273,9 +281,11 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                                     </label>
                                     <input
                                         type="tel"
-                                        className="form-control font-monospace"
+                                        className="form-control font-monospace bg-light text-secondary"
                                         value={patientPhone}
-                                        onChange={(e) => setPatientPhone(e.target.value)}
+                                        readOnly
+                                        tabIndex={-1}
+                                        style={{ cursor: "not-allowed" }}
                                         placeholder="0912345678"
                                     />
                                 </div>
@@ -285,9 +295,11 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                                     </label>
                                     <input
                                         type="email"
-                                        className="form-control"
+                                        className="form-control bg-light text-secondary"
                                         value={patientEmail}
-                                        onChange={(e) => setPatientEmail(e.target.value)}
+                                        readOnly
+                                        tabIndex={-1}
+                                        style={{ cursor: "not-allowed" }}
                                         placeholder="patient@example.com"
                                     />
                                 </div>
@@ -299,9 +311,11 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                                 </label>
                                 <input
                                     type="text"
-                                    className="form-control"
+                                    className="form-control bg-light text-secondary"
                                     value={testPackageName}
-                                    onChange={(e) => setTestPackageName(e.target.value)}
+                                    readOnly
+                                    tabIndex={-1}
+                                    style={{ cursor: "not-allowed" }}
                                     placeholder="Tên gói xét nghiệm lâm sàng"
                                 />
                             </div>
@@ -345,10 +359,12 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                                 </label>
                                 <input
                                     type="text"
-                                    className="form-control"
+                                    className="form-control bg-light text-secondary"
                                     value={title}
-                                    onChange={(e) => setTitle(e.target.value)}
-                                    placeholder="Để trống hệ thống sẽ tự sinh tiêu đề chuẩn"
+                                    readOnly
+                                    tabIndex={-1}
+                                    style={{ cursor: "not-allowed" }}
+                                    placeholder="Tự động kết xuất theo đơn xét nghiệm đã duyệt"
                                 />
                             </div>
 
@@ -357,11 +373,13 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                                     Nội Dung Thông Báo
                                 </label>
                                 <textarea
-                                    className="form-control"
+                                    className="form-control bg-light text-secondary"
                                     rows="3"
                                     value={message}
-                                    onChange={(e) => setMessage(e.target.value)}
-                                    placeholder="Để trống hệ thống sẽ tự sinh nội dung tóm tắt y khoa"
+                                    readOnly
+                                    tabIndex={-1}
+                                    style={{ cursor: "not-allowed" }}
+                                    placeholder="Tự động kết xuất từ kết luận y khoa của Bác sĩ"
                                 ></textarea>
                             </div>
                         </div>

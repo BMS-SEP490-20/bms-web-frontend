@@ -49,7 +49,7 @@ async function list(from, to, specialty, employeeId) {
   if (specialty) q.set('department', specialty);
   if (employeeId) q.set('employeeId', employeeId);
   q.set('page', '1');
-  q.set('pageSize', '100');
+  q.set('pageSize', '250');
   const res = await fetch(`${BASE}?${q}`, { headers: authHeaders() });
   const data = await handle(res);
   return unwrapItems(data);
@@ -63,7 +63,7 @@ async function byDay(date) {
     q.set('toDate', date);
   }
   q.set('page', '1');
-  q.set('pageSize', '100');
+  q.set('pageSize', '250');
   const res = await fetch(`${BASE}?${q}`, { headers: authHeaders() });
   const data = await handle(res);
   return unwrapItems(data);

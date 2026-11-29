@@ -38,7 +38,6 @@ const MENU_SECTIONS = [
       { id: 'admin-packages', path: '/admin/packages', label: 'Danh Mục Gói Dịch Vụ', icon: Package, roles: [ADMIN] },
       { id: 'admin-inventory', path: '/inventory', label: 'Kho Vật Tư Y Tế & Hóa Chất', icon: TestTube2, roles: [ADMIN] },
       { id: 'admin-rooms', path: '/admin/lab-rooms', label: 'Phòng Xét Nghiệm & Lâm Sàng', icon: DoorOpen, roles: [ADMIN] },
-      { id: 'admin-schedule', path: '/admin/schedule', label: 'Lịch Ca Trực Toàn Viện', icon: Calendar, roles: [ADMIN] },
       { id: 'admin-criteria', path: '/criteria', label: 'Danh Mục Chỉ Số Xét Nghiệm', icon: FileText, roles: [ADMIN] },
       { id: 'admin-intervals', path: '/laboratory/reference-intervals', label: 'Khoảng Tham Chiếu Sinh Học', icon: HeartPulse, roles: [ADMIN] }
     ]

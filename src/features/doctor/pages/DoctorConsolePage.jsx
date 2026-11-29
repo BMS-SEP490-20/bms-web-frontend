@@ -454,6 +454,12 @@ export default function DoctorConsolePage() {
 
   const handleRescheduleConfirm = async () => {
     if (!currentServing || actionLoading) return;
+    const sys = Number(preAnalyticsForm.bloodPressureSystolic);
+    const dia = Number(preAnalyticsForm.bloodPressureDiastolic);
+    if (!Number.isFinite(sys) || sys < 60 || sys > 260 || !Number.isFinite(dia) || dia < 35 || dia > 150 || sys < dia + 15) {
+      setErrorMsg('Huyết áp đo tại phòng khám không hợp lệ (SYS: 60–260, DIA: 35–150, SYS ≥ DIA + 15 mmHg).');
+      return;
+    }
     setActionLoading(true);
     setErrorMsg(null);
 
@@ -1273,20 +1279,43 @@ export default function DoctorConsolePage() {
                       <Form.Control
                         type="number"
                         size="sm"
+                        min={60}
+                        max={260}
+                        onKeyDown={(e) => ['-', 'e', 'E', '+'].includes(e.key) && e.preventDefault()}
                         style={{ width: "80px" }}
                         value={preAnalyticsForm.bloodPressureSystolic}
-                        onChange={(e) => setPreAnalyticsForm(prev => ({ ...prev, bloodPressureSystolic: Number(e.target.value) }))}
+                        onChange={(e) => setPreAnalyticsForm(prev => ({ ...prev, bloodPressureSystolic: e.target.value === '' ? '' : Number(e.target.value) }))}
                       />
                       <span>/</span>
                       <Form.Control
                         type="number"
                         size="sm"
+                        min={35}
+                        max={150}
+                        onKeyDown={(e) => ['-', 'e', 'E', '+'].includes(e.key) && e.preventDefault()}
                         style={{ width: "80px" }}
                         value={preAnalyticsForm.bloodPressureDiastolic}
-                        onChange={(e) => setPreAnalyticsForm(prev => ({ ...prev, bloodPressureDiastolic: Number(e.target.value) }))}
+                        onChange={(e) => setPreAnalyticsForm(prev => ({ ...prev, bloodPressureDiastolic: e.target.value === '' ? '' : Number(e.target.value) }))}
                       />
                       <span className="small text-muted">mmHg</span>
                     </div>
+                    {(() => {
+                      const sys = Number(preAnalyticsForm.bloodPressureSystolic);
+                      const dia = Number(preAnalyticsForm.bloodPressureDiastolic);
+                      if (!Number.isFinite(sys) || sys < 60 || sys > 260) {
+                        return <div className="small text-danger fw-semibold mt-1">Huyết áp tâm thu (SYS) phải từ 60 – 260 mmHg.</div>;
+                      }
+                      if (!Number.isFinite(dia) || dia < 35 || dia > 150) {
+                        return <div className="small text-danger fw-semibold mt-1">Huyết áp tâm trương (DIA) phải từ 35 – 150 mmHg.</div>;
+                      }
+                      if (sys < dia + 15) {
+                        return <div className="small text-danger fw-semibold mt-1">Huyết áp tâm thu phải lớn hơn tâm trương ít nhất 15 mmHg.</div>;
+                      }
+                      if (sys < 90 || sys >= 180 || dia >= 120) {
+                        return <div className="small text-warning fw-semibold mt-1">⚠ Cảnh báo huyết áp nguy kịch ({sys}/{dia} mmHg).</div>;
+                      }
+                      return null;
+                    })()}
                   </div>
                 </Col>
 

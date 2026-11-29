@@ -534,7 +534,11 @@ export function CheckInSamplePage({ labRoomId = '', technicianName: initialTechN
         technicianId: selectedReceiverStaff?.employeeCode || selectedReceiverStaff?.id || currentUser?.employeeCode || currentUser?.id,
         technicianName: selectedReceiverStaff?.fullName || technicianName || currentUser?.fullName || currentUser?.name,
         handoverById: selectedHandoverStaff?.employeeCode || selectedHandoverStaff?.id,
-        handoverBy: handoverDisplay
+        handoverBy: handoverDisplay,
+        identityAndLabelOk: Boolean(checks.idMatch && checks.labeled),
+        correctTubeOk: Boolean(checks.tubeOk),
+        sufficientVolumeOk: Boolean(checks.tubeOk),
+        noHemolysisOrClotOk: Boolean(checks.intact)
       });
 
       if (reject) {
@@ -821,7 +825,7 @@ export function CheckInSamplePage({ labRoomId = '', technicianName: initialTechN
             <div>
               <h2 className="bms-table-standalone-title">Ống mẫu đã tiếp nhận Lab — Sẵn sàng phân tích</h2>
               <p className="bms-table-standalone-subtitle">
-                Bấm <strong>Bắt đầu XN</strong> để đưa ống mẫu vào phân tích và chuyển sang Bước 4 (Nhập kết quả). Nút <em>Chiết mẫu</em> (tùy chọn) chỉ hiển thị với ống huyết thanh/huyết tương cần chia nhiều máy.
+                Bấm <strong>Bắt đầu XN</strong> để đưa ống mẫu vào phân tích và chuyển sang Bước 4 (Nhập kết quả).
               </p>
             </div>
             <span className="badge bg-light text-dark border rounded-pill px-3 py-1.5">
@@ -885,18 +889,6 @@ export function CheckInSamplePage({ labRoomId = '', technicianName: initialTechN
                           </td>
                           <td className="text-end pe-3">
                             <div className="d-inline-flex align-items-center gap-1.5">
-                              {canAliquotTube(s) && (
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-outline-secondary rounded-pill px-2.5 d-inline-flex align-items-center gap-1"
-                                  disabled={Boolean(actionBusyId)}
-                                  title="Tùy chọn: Chiết mẫu phụ (Aliquot) cho ống huyết thanh/huyết tương cần chạy nhiều máy"
-                                  onClick={() => void handleCreateAliquot(s)}
-                                >
-                                  {isBusyAliquot ? <Loader2 className="fa-spin" size={12} /> : <TestTube2 size={12} />}
-                                  <span>Chiết mẫu</span>
-                                </button>
-                              )}
                               <button
                                 type="button"
                                 className="btn btn-sm btn-primary rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1 text-white shadow-sm"

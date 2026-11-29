@@ -360,6 +360,47 @@ export const UserProfilePage = () => {
       setErrorMessage('Vui lòng nhập Chiều cao (cm) và Cân nặng (kg) để xác định liều lượng và đánh giá xét nghiệm máu.');
       return;
     }
+    const parsedHeight = parseFloat(formData.heightCm);
+    const parsedWeight = parseFloat(formData.weightKg);
+    if (!Number.isFinite(parsedHeight) || parsedHeight < 30 || parsedHeight > 250) {
+      setErrorMessage('Chiều cao phải nằm trong khoảng sinh học hợp lệ 30 – 250 cm.');
+      return;
+    }
+    if (!Number.isFinite(parsedWeight) || parsedWeight < 1.0 || parsedWeight > 300.0) {
+      setErrorMessage('Cân nặng phải nằm trong khoảng sinh học hợp lệ 1.0 – 300.0 kg.');
+      return;
+    }
+    const computedBmi = parsedWeight / Math.pow(parsedHeight / 100, 2);
+    if (computedBmi < 8.0 || computedBmi > 80.0) {
+      setErrorMessage(`Tỷ lệ Chiều cao / Cân nặng không hợp lý về mặt sinh học (BMI = ${computedBmi.toFixed(1)} nằm ngoài ngưỡng 8.0 – 80.0).`);
+      return;
+    }
+    if (formData.bloodPressure && formData.bloodPressure.trim()) {
+      const bpMatch = formData.bloodPressure.trim().match(/^(\d{2,3})\s*\/\s*(\d{2,3})$/);
+      if (!bpMatch) {
+        setErrorMessage('Huyết áp phải đúng định dạng Tâm thu/Tâm trương (ví dụ: 120/80).');
+        return;
+      }
+      const sys = Number(bpMatch[1]);
+      const dia = Number(bpMatch[2]);
+      if (sys < 60 || sys > 260 || dia < 35 || dia > 150 || sys < dia + 15) {
+        setErrorMessage('Huyết áp không hợp lệ (Tâm thu 60–260, Tâm trương 35–150, Tâm thu ≥ Tâm trương + 15 mmHg).');
+        return;
+      }
+    }
+    if (formData.dateOfBirth) {
+      const dobDate = new Date(formData.dateOfBirth);
+      const nowDate = new Date();
+      if (Number.isNaN(dobDate.getTime()) || dobDate > nowDate) {
+        setErrorMessage('Ngày sinh không hợp lệ hoặc nằm ở tương lai.');
+        return;
+      }
+      const ageYears = (nowDate.getTime() - dobDate.getTime()) / (365.25 * 24 * 3600 * 1000);
+      if (ageYears > 130) {
+        setErrorMessage('Ngày sinh không hợp lệ (tuổi vượt quá 130 năm).');
+        return;
+      }
+    }
     if (!formData.emergencyContactName.trim() || !formData.emergencyContactPhone.trim()) {
       setErrorMessage('Vui lòng điền đầy đủ Người liên hệ khẩn cấp (Họ tên và Số điện thoại).');
       return;

@@ -117,6 +117,13 @@ export function matchSuppliesFromInventory(inventoryItems = [], packageNameOrCod
     }
   }
 
+  if (recommended.length === 0 && usable.length > 0) {
+    for (const fallbackItem of usable.slice(0, 2)) {
+      recommended.push(fallbackItem);
+      usedIds.add(fallbackItem.id);
+    }
+  }
+
   const others = usable.filter((it) => !usedIds.has(it.id));
   return { recommended, others, allUsable: usable };
 }

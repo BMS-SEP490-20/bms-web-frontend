@@ -224,11 +224,14 @@ const ReceptionistCheckIn = () => {
         || patient.email
         || '',
       email: patient.email || patient.Email || '',
-      phone: patient.phone || patient.Phone || '',
+      phone: patient.phone || patient.Phone || patient.phoneNumber || patient.PhoneNumber || '',
+      phoneNumber: patient.phoneNumber || patient.PhoneNumber || patient.phone || patient.Phone || '',
       gender: patient.gender || patient.Gender || patient.sex || patient.Sex || '',
       address: patient.address || patient.Address || patient.addressLine || patient.AddressLine || '',
       dateOfBirth: patient.dateOfBirth || patient.Dob || patient.dob || patient.DateOfBirth || patient.DOB || null,
-      identityNumber: patient.identityNumber || patient.IdentityNumber || patient.cccd || patient.CCCD || ''
+      identityNumber: patient.identityNumber || patient.IdentityNumber || patient.identityCardNumber || patient.IdentityCardNumber || patient.cccd || patient.CCCD || '',
+      identityCardNumber: patient.identityCardNumber || patient.IdentityCardNumber || patient.identityNumber || patient.IdentityNumber || patient.cccd || patient.CCCD || '',
+      patientCode: patient.patientCode || patient.PatientCode || normalizedId || ''
     };
   };
 
@@ -317,8 +320,9 @@ const ReceptionistCheckIn = () => {
       for (const id of missingIds) {
         try {
           const resp = await patientService.getPatientById(id);
-          if (resp.success && resp.data) {
-            const normalized = normalizePatientRecord(resp.data);
+          const rawPatient = resp?.data || resp;
+          if (rawPatient && (rawPatient.id || rawPatient.patientCode || rawPatient.fullName)) {
+            const normalized = normalizePatientRecord(rawPatient);
             if (normalized && !existingPatients.some(p => doesPatientMatchId(p, normalized.id))) {
               fetchedPatients.push(normalized);
             }
@@ -1196,14 +1200,16 @@ const ReceptionistCheckIn = () => {
       }
 
       const appointmentPatientId = enrichedAppointment.patientId || enrichedAppointment.patient_id || enrichedAppointment.createdBy;
+      let resolvedPat = null;
       if (appointmentPatientId) {
-        let patient = patients.find(p => doesPatientMatchId(p, appointmentPatientId));
-        if (!patient) {
+        resolvedPat = patients.find(p => doesPatientMatchId(p, appointmentPatientId));
+        if (!resolvedPat) {
           try {
             const resp = await patientService.getPatientById(appointmentPatientId);
-            if (resp.success && resp.data) {
-              const normalized = normalizePatientRecord(resp.data);
-              patient = normalized;
+            const rawPatient = resp?.data || resp;
+            if (rawPatient && (rawPatient.id || rawPatient.patientCode || rawPatient.fullName)) {
+              const normalized = normalizePatientRecord(rawPatient);
+              resolvedPat = normalized;
               setPatients(prev => {
                 if (prev.some(p => doesPatientMatchId(p, appointmentPatientId))) {
                   return prev;
@@ -1214,9 +1220,13 @@ const ReceptionistCheckIn = () => {
           } catch (error) {
           }
         }
-        if (patient) {
-          enrichedAppointment.resolvedPatient = patient;
-        }
+      }
+      if (!resolvedPat && enrichedAppointment.patientName) {
+        const targetName = String(enrichedAppointment.patientName).trim().toLowerCase();
+        resolvedPat = patients.find(p => String(p.fullName || p.name || '').trim().toLowerCase() === targetName) || null;
+      }
+      if (resolvedPat) {
+        enrichedAppointment.resolvedPatient = resolvedPat;
       }
 
       setDetailAppointment(enrichedAppointment);
@@ -2142,19 +2152,25 @@ const ReceptionistCheckIn = () => {
         </Modal.Header>
         <Modal.Body className="p-4" style={{ backgroundColor: '#F8FAFC' }}>
           {detailAppointment && (() => {
-            const patient = detailAppointment.resolvedPatient
+            const matchedByName = !detailAppointment.resolvedPatient && detailAppointment.patientName
+              ? patients.find(p => String(p.fullName || p.name || '').trim().toLowerCase() === String(detailAppointment.patientName).trim().toLowerCase())
+              : null;
+            const foundPatient = detailAppointment.resolvedPatient
               || getPatientInfo(detailAppointment.patientId)
               || getPatientInfo(detailAppointment.patient_id)
               || getPatientInfo(detailAppointment.userId)
-              || {
-              fullName: detailAppointment.patientName || 'Chưa cập nhật',
-              identityCardNumber: detailAppointment.identityCardNumber || '—',
-              dateOfBirth: null,
-              gender: '—',
-              phone: detailAppointment.patientPhone || '—',
-              email: detailAppointment.patientEmail || '—',
-              address: '—',
-              patientCode: detailAppointment.patientCode || '—'
+              || matchedByName;
+            const patient = {
+              fullName: foundPatient?.fullName || detailAppointment.patientName || 'Chưa cập nhật',
+              identityCardNumber: foundPatient?.identityCardNumber || foundPatient?.identityNumber || detailAppointment.identityCardNumber || detailAppointment.IdentityCardNumber || '',
+              identityNumber: foundPatient?.identityNumber || foundPatient?.identityCardNumber || detailAppointment.identityCardNumber || detailAppointment.IdentityCardNumber || '',
+              dateOfBirth: foundPatient?.dateOfBirth || foundPatient?.dob || detailAppointment.patientDob || detailAppointment.PatientDob || null,
+              gender: foundPatient?.gender || detailAppointment.patientGender || detailAppointment.PatientGender || 'Male',
+              phone: foundPatient?.phone || foundPatient?.phoneNumber || detailAppointment.patientPhone || detailAppointment.PatientPhone || '',
+              phoneNumber: foundPatient?.phoneNumber || foundPatient?.phone || detailAppointment.patientPhone || detailAppointment.PatientPhone || '',
+              email: foundPatient?.email || detailAppointment.patientEmail || detailAppointment.PatientEmail || '',
+              address: foundPatient?.address || detailAppointment.patientAddress || detailAppointment.PatientAddress || '',
+              patientCode: foundPatient?.patientCode || foundPatient?.id || detailAppointment.patientCode || detailAppointment.PatientCode || detailAppointment.patientId || ''
             };
             const appointmentCode = getAppointmentCode(detailAppointment);
             const docInfo = resolveDoctorInfo(detailAppointment);

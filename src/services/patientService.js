@@ -133,7 +133,7 @@ export async function updateMyPatientInformation(payload) {
 
 export const patientService = {
   getAllPatients: async (params = {}) => {
-    const res = await searchPatients(params);
+    const res = await searchPatients({ pageSize: 100, ...params });
     const items = res?.items || (Array.isArray(res) ? res : (res?.data || []));
     const totalCount = res?.totalCount ?? res?.total ?? items.length;
     return { success: true, data: items, totalCount };

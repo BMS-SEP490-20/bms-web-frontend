@@ -6,7 +6,7 @@
 
 import React, { useMemo } from 'react';
 import './WeeklyShiftTimetable.css';
-import { BookOpen, CheckCircle2, XCircle, Clock, MapPin, User, ChevronLeft, ChevronRight, CalendarDays, Plus, Wifi, Hospital, Loader2 } from 'lucide-react';
+import { BookOpen, CheckCircle2, XCircle, Clock, MapPin, User, ChevronLeft, ChevronRight, CalendarDays, Plus, Wifi, Hospital, Loader2, Trash2 } from 'lucide-react';
 
 export const DEFAULT_SLOTS = [
   { id: 1, name: '1', label: 'Ca Sáng', timeWindow: '07h00 - 11h30', startHour: 7, endHour: 11.5 },
@@ -137,6 +137,7 @@ export function WeeklyShiftTimetable({
   onChangeWeek,
   onSelectShift,
   onCreateShift,
+  onDeleteShift,
   canManage = false,
   loading = false,
   slots = DEFAULT_SLOTS
@@ -358,9 +359,25 @@ export function WeeklyShiftTimetable({
                               title="Nhấn để xem chi tiết ca trực"
                             >
 
-                              <div className="timetable-card-title text-truncate">
-                                <BookOpen className="card-icon"  size="1em"/>
-                                <span className="text-truncate">{getShiftTitle(shift)}</span>
+                              <div className="timetable-card-title text-truncate justify-content-between">
+                                <div className="d-flex align-items-center gap-1 text-truncate">
+                                  <BookOpen className="card-icon" size="1em" />
+                                  <span className="text-truncate">{getShiftTitle(shift)}</span>
+                                </div>
+                                {canManage && onDeleteShift && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-link p-0 text-danger flex-shrink-0 ms-1"
+                                    style={{ lineHeight: 1 }}
+                                    title="Xoá ca trực này"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onDeleteShift(shift);
+                                    }}
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                )}
                               </div>
 
                               <div className="timetable-card-time">

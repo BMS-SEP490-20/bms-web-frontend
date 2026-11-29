@@ -204,14 +204,14 @@ export default function ServicePackagesPage({ onBack }) {
             setDeleting(null);
             await load();
         } catch (err) {
-            setError(
+            const errMsg =
                 err.response?.data?.message ||
                 err.response?.data?.Message ||
                 err.response?.data?.title ||
                 err.message ||
-                "Không thể xóa gói dịch vụ."
-            );
-            setDeleting(null);
+                "Không thể xóa gói dịch vụ do đang có bệnh nhân sử dụng.";
+            setError(errMsg);
+            throw new Error(errMsg);
         }
     }
 

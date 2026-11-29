@@ -133,8 +133,9 @@
   line-height: 1.2;
 }
 
+.timetable-grid td.timetable-content-cell,
 .timetable-content-cell {
-  vertical-align: top;
+  vertical-align: top !important;
   padding: 8px 6px;
   background-color: #ffffff;
   height: 120px;
@@ -261,6 +262,8 @@
   gap: 4px;
   margin-bottom: 3px;
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .timetable-card-time .badge-mode {

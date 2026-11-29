@@ -168,6 +168,7 @@ export function WeeklyShiftTimetable({
   const shiftMatrix = useMemo(() => {
     const map = new Map();
     for (const shift of shifts) {
+      if (String(shift.status || '').toLowerCase() === 'cancelled') continue;
       const shiftDateRaw = shift.shiftDate || shift.date;
       if (!shiftDateRaw) continue;
       const dateStr = toIsoDateStr(shiftDateRaw);

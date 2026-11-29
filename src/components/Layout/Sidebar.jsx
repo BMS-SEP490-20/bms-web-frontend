@@ -296,15 +296,15 @@ export default function Sidebar({
           }}
         >
           <img
-            src="/assets/bms-logo.png"
+            src={isCollapsed ? '/assets/bms-logo-mark.png' : '/assets/bms-logo.png'}
             alt="BMS Health"
             style={{
-              height: isCollapsed ? '28px' : '32px',
-              width: 'auto',
+              height: isCollapsed ? '30px' : '28px',
+              width: isCollapsed ? '30px' : 'auto',
               objectFit: 'contain'
             }}
             onError={(e) => {
-              e.currentTarget.src = '/bmslogo.png';
+              e.currentTarget.src = isCollapsed ? '/bmsicon.ico' : '/bmslogo.png';
             }}
           />
         </Link>

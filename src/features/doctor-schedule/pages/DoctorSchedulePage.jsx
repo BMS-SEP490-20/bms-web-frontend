@@ -529,7 +529,7 @@ export default function DoctorSchedulePage() {
             disabled={loading}
             className="d-flex align-items-center gap-1 px-3 py-2 rounded-pill"
           >
-            <RefreshCw className={loading ? 'fa-spin' : ''}  size="1em"/> Làm mới
+            <RefreshCw className={loading ? 'fa-spin' : ''} size="1em" /> Làm mới
           </Button>
           {canManageShifts && (
             <Button
@@ -550,14 +550,14 @@ export default function DoctorSchedulePage() {
 
       {successMsg && (
         <Alert variant="success" dismissible onClose={() => setSuccessMsg('')} className="rounded-3 shadow-sm mb-3">
-          <CheckCircle2 className="me-2"  size="1em"/>
+          <CheckCircle2 className="me-2" size="1em" />
           {successMsg}
         </Alert>
       )}
 
       {error && (
         <Alert variant="danger" dismissible onClose={() => setError('')} className="rounded-3 shadow-sm mb-3">
-          <AlertTriangle className="me-2"  size="1em"/>
+          <AlertTriangle className="me-2" size="1em" />
           {error}
         </Alert>
       )}
@@ -571,7 +571,7 @@ export default function DoctorSchedulePage() {
               <div className="bms-kpi-sub text-muted">Hiển thị {shifts.length} ca trên trang</div>
             </div>
             <div className="bms-kpi-icon-badge bms-kpi-icon-blue">
-              <Calendar  size="1em"/>
+              <Calendar size="1em" />
             </div>
           </div>
         </Col>
@@ -583,7 +583,7 @@ export default function DoctorSchedulePage() {
               <div className="bms-kpi-sub text-success">Sẵn sàng tiếp nhận bệnh nhân</div>
             </div>
             <div className="bms-kpi-icon-badge bms-kpi-icon-green">
-              <CheckCircle2  size="1em"/>
+              <CheckCircle2 size="1em" />
             </div>
           </div>
         </Col>
@@ -595,7 +595,7 @@ export default function DoctorSchedulePage() {
               <div className="bms-kpi-sub text-muted">Lượt đăng ký / Tổng chỉ tiêu</div>
             </div>
             <div className="bms-kpi-icon-badge bms-kpi-icon-rose">
-              <Users  size="1em"/>
+              <Users size="1em" />
             </div>
           </div>
         </Col>
@@ -607,66 +607,66 @@ export default function DoctorSchedulePage() {
               <div className="bms-kpi-sub text-muted">Phòng khám &amp; xét nghiệm</div>
             </div>
             <div className="bms-kpi-icon-badge bms-kpi-icon-purple">
-              <DoorOpen  size="1em"/>
+              <DoorOpen size="1em" />
             </div>
           </div>
         </Col>
       </Row>
 
       {canViewAllShifts && (
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-        <div className="d-flex align-items-center gap-2 p-1 bg-white border rounded-pill shadow-sm">
-          <button
-            type="button"
-            className={`btn btn-sm d-flex align-items-center gap-2 rounded-pill px-3 py-2 fw-semibold transition-all ${activeRoleTab === 'doctor' ? 'btn-primary text-white shadow-sm' : 'text-secondary btn-light'}`}
-            onClick={() => setActiveRoleTab('doctor')}
-            style={activeRoleTab === 'doctor' ? { backgroundColor: '#1E60E6', borderColor: '#1E60E6' } : {}}
-          >
-            <Stethoscope  size="1em"/>
-            <span>Bác Sĩ Khám Lâm Sàng</span>
-            <Badge bg={activeRoleTab === 'doctor' ? 'light' : 'secondary'} text={activeRoleTab === 'doctor' ? 'primary' : 'white'} pill>
-              {doctorShifts.length}
-            </Badge>
-          </button>
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+          <div className="d-flex align-items-center gap-2 p-1 bg-white border rounded-pill shadow-sm">
+            <button
+              type="button"
+              className={`btn btn-sm d-flex align-items-center gap-2 rounded-pill px-3 py-2 fw-semibold transition-all ${activeRoleTab === 'doctor' ? 'btn-primary text-white shadow-sm' : 'text-secondary btn-light'}`}
+              onClick={() => setActiveRoleTab('doctor')}
+              style={activeRoleTab === 'doctor' ? { backgroundColor: '#1E60E6', borderColor: '#1E60E6' } : {}}
+            >
+              <Stethoscope size="1em" />
+              <span>Bác Sĩ Khám Lâm Sàng</span>
+              <Badge bg={activeRoleTab === 'doctor' ? 'light' : 'secondary'} text={activeRoleTab === 'doctor' ? 'primary' : 'white'} pill>
+                {doctorShifts.length}
+              </Badge>
+            </button>
 
-          <button
-            type="button"
-            className={`btn btn-sm d-flex align-items-center gap-2 rounded-pill px-3 py-2 fw-semibold transition-all ${activeRoleTab === 'lab' ? 'btn-primary text-white shadow-sm' : 'text-secondary btn-light'}`}
-            onClick={() => setActiveRoleTab('lab')}
-            style={activeRoleTab === 'lab' ? { backgroundColor: '#1E60E6', borderColor: '#1E60E6' } : {}}
-          >
-            <FlaskConical  size="1em"/>
-            <span>Kỹ Thuật Viên Xét Nghiệm</span>
-            <Badge bg={activeRoleTab === 'lab' ? 'light' : 'secondary'} text={activeRoleTab === 'lab' ? 'primary' : 'white'} pill>
-              {labShifts.length}
-            </Badge>
-          </button>
+            <button
+              type="button"
+              className={`btn btn-sm d-flex align-items-center gap-2 rounded-pill px-3 py-2 fw-semibold transition-all ${activeRoleTab === 'lab' ? 'btn-primary text-white shadow-sm' : 'text-secondary btn-light'}`}
+              onClick={() => setActiveRoleTab('lab')}
+              style={activeRoleTab === 'lab' ? { backgroundColor: '#1E60E6', borderColor: '#1E60E6' } : {}}
+            >
+              <FlaskConical size="1em" />
+              <span>Kỹ Thuật Viên Xét Nghiệm</span>
+              <Badge bg={activeRoleTab === 'lab' ? 'light' : 'secondary'} text={activeRoleTab === 'lab' ? 'primary' : 'white'} pill>
+                {labShifts.length}
+              </Badge>
+            </button>
 
-          <button
-            type="button"
-            className={`btn btn-sm d-flex align-items-center gap-2 rounded-pill px-3 py-2 fw-semibold transition-all ${activeRoleTab === 'receptionist' ? 'btn-primary text-white shadow-sm' : 'text-secondary btn-light'}`}
-            onClick={() => setActiveRoleTab('receptionist')}
-            style={activeRoleTab === 'receptionist' ? { backgroundColor: '#1E60E6', borderColor: '#1E60E6' } : {}}
-          >
-            <UserCheck  size="1em"/>
-            <span>Lễ Tân &amp; Điều Phối Tiếp Đón</span>
-            <Badge bg={activeRoleTab === 'receptionist' ? 'light' : 'secondary'} text={activeRoleTab === 'receptionist' ? 'primary' : 'white'} pill>
-              {receptionistShifts.length}
-            </Badge>
-          </button>
+            <button
+              type="button"
+              className={`btn btn-sm d-flex align-items-center gap-2 rounded-pill px-3 py-2 fw-semibold transition-all ${activeRoleTab === 'receptionist' ? 'btn-primary text-white shadow-sm' : 'text-secondary btn-light'}`}
+              onClick={() => setActiveRoleTab('receptionist')}
+              style={activeRoleTab === 'receptionist' ? { backgroundColor: '#1E60E6', borderColor: '#1E60E6' } : {}}
+            >
+              <UserCheck size="1em" />
+              <span>Lễ Tân &amp; Điều Phối Tiếp Đón</span>
+              <Badge bg={activeRoleTab === 'receptionist' ? 'light' : 'secondary'} text={activeRoleTab === 'receptionist' ? 'primary' : 'white'} pill>
+                {receptionistShifts.length}
+              </Badge>
+            </button>
+          </div>
+
+          <div className="small text-muted fw-semibold">
+            Đang xem: <strong className="text-primary">{activeRoleTab === 'doctor' ? 'Khoa Khám Bác Sĩ' : activeRoleTab === 'lab' ? 'Phòng Phân Tích Lab' : 'Quầy Sảnh Lễ Tân'}</strong> ({currentRoleShifts.length} ca trực)
+          </div>
         </div>
-
-        <div className="small text-muted fw-semibold">
-          Đang xem: <strong className="text-primary">{activeRoleTab === 'doctor' ? 'Khoa Khám Bác Sĩ' : activeRoleTab === 'lab' ? 'Phòng Phân Tích Lab' : 'Quầy Sảnh Lễ Tân'}</strong> ({currentRoleShifts.length} ca trực)
-        </div>
-      </div>
 
       )}
 
       {viewMode === 'table' && (
         <div className="bms-filter-bar mb-3">
           <div className="bms-search-input-pill">
-            <Search className="bms-search-icon"  size="1em"/>
+            <Search className="bms-search-icon" size="1em" />
             <input
               type="text"
               placeholder="Tìm tên nhân sự, mã nhân viên, phòng trực..."
@@ -749,7 +749,7 @@ export default function DoctorSchedulePage() {
         <div className="bms-table-standalone-header">
           <div className="mb-2 mb-lg-0">
             <h5 className="bms-table-standalone-title">
-              <Calendar style={{ color: '#1E60E6' }}  size="1em"/>
+              <Calendar style={{ color: '#1E60E6' }} size="1em" />
               {viewMode === 'timetable'
                 ? (activeRoleTab === 'doctor' ? 'Thời Khóa Biểu Ca Trực Bác Sĩ' : activeRoleTab === 'lab' ? 'Thời Khóa Biểu Ca Trực KTV Xét Nghiệm' : 'Thời Khóa Biểu Ca Trực Lễ Tân Tiếp Đón')
                 : (activeRoleTab === 'doctor' ? 'Danh Sách Ca Trực Bác Sĩ' : activeRoleTab === 'lab' ? 'Danh Sách Ca Trực Xét Nghiệm' : 'Danh Sách Ca Trực Lễ Tân')}
@@ -773,7 +773,7 @@ export default function DoctorSchedulePage() {
                 }}
                 style={{ padding: '8px 16px', fontWeight: 600, fontSize: '13px' }}
               >
-                <Calendar className="me-1"  size="1em"/> Dạng Thời Khóa Biểu
+                <Calendar className="me-1" size="1em" /> Dạng Thời Khóa Biểu
               </Button>
               <Button
                 variant={viewMode === 'table' ? 'primary' : 'outline-secondary'}
@@ -785,7 +785,7 @@ export default function DoctorSchedulePage() {
                 }}
                 style={{ padding: '8px 16px', fontWeight: 600, fontSize: '13px' }}
               >
-                <List className="me-1"  size="1em"/> Dạng Bảng
+                <List className="me-1" size="1em" /> Dạng Bảng
               </Button>
             </div>
           </div>
@@ -838,12 +838,12 @@ export default function DoctorSchedulePage() {
                     ) : myRoleShifts.length === 0 ? (
                       <tr>
                         <td colSpan="8" className="text-center py-3 text-muted">
-                          <Stethoscope className="fs-2 d-block mx-auto mb-2 text-secondary opacity-50"  size="1em"/>
+                          <Stethoscope className="fs-2 d-block mx-auto mb-2 text-secondary opacity-50" size="1em" />
                           <div className="fw-semibold">Không tìm thấy ca làm việc nào phù hợp</div>
                           <div className="small mb-3">Thử xoá bộ lọc ngày hoặc nhấn &ldquo;Tạo Ca Làm Việc Mới&rdquo; để phân ca.</div>
                           {canManageShifts && (
                             <Button variant="primary" size="sm" onClick={handleOpenCreate}>
-                              <Plus className="me-1"  size="1em"/> Tạo Ca Làm Việc Đầu Tiên
+                              <Plus className="me-1" size="1em" /> Tạo Ca Làm Việc Đầu Tiên
                             </Button>
                           )}
                         </td>
@@ -870,7 +870,7 @@ export default function DoctorSchedulePage() {
                                   className="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
                                   style={{ width: 38, height: 38 }}
                                 >
-                                  <Stethoscope  size="1em"/>
+                                  <Stethoscope size="1em" />
                                 </div>
                                 <div>
                                   <div className="fw-bold text-dark">{shift.employeeName || shift.doctorName || 'Chưa gán nhân sự'}</div>
@@ -893,7 +893,7 @@ export default function DoctorSchedulePage() {
 
                             <td>
                               <div className="d-flex align-items-center gap-1 fw-semibold text-dark">
-                                <Hospital className="text-primary small"  size="1em"/>
+                                <Hospital className="text-primary small" size="1em" />
                                 <span>{shift.roomName || shift.roomId}</span>
                               </div>
                               <div className="text-muted small">
@@ -911,7 +911,7 @@ export default function DoctorSchedulePage() {
                                 {typeMeta.label}
                               </span>
                               <div className="small text-muted d-flex align-items-center gap-1">
-                                <Clock className="text-secondary"  size="1em"/>
+                                <Clock className="text-secondary" size="1em" />
                                 <span>{shift.workingHoursLabel || `${shift.shiftStart} - ${shift.shiftEnd}`}</span>
                               </div>
                             </td>
@@ -940,7 +940,7 @@ export default function DoctorSchedulePage() {
                                   onClick={() => handleOpenDetail(shift)}
                                   title="Xem chi tiết ca"
                                 >
-                                  <Eye  size="1em"/>
+                                  <Eye size="1em" />
                                 </Button>
                                 {canManageShifts && (
                                   <>
@@ -950,7 +950,7 @@ export default function DoctorSchedulePage() {
                                       onClick={() => handleOpenEdit(shift)}
                                       title="Chỉnh sửa ca"
                                     >
-                                      <SquarePen  size="1em"/>
+                                      <SquarePen size="1em" />
                                     </Button>
                                     <Button
                                       variant="outline-danger"
@@ -958,7 +958,7 @@ export default function DoctorSchedulePage() {
                                       onClick={() => handleOpenDelete(shift)}
                                       title="Xoá ca"
                                     >
-                                      <Trash2  size="1em"/>
+                                      <Trash2 size="1em" />
                                     </Button>
                                   </>
                                 )}
@@ -1012,7 +1012,7 @@ export default function DoctorSchedulePage() {
         <Form onSubmit={handleFormSubmit}>
           <Modal.Header closeButton={!submitting} className="bg-light">
             <Modal.Title className="fs-5 fw-bold d-flex align-items-center gap-2">
-              <Calendar className="text-primary"  size="1em"/>
+              <Calendar className="text-primary" size="1em" />
               <span>{editingShift ? 'Cập Nhật Thông Tin Ca Làm Việc' : 'Tạo Ca Làm Việc Mới'}</span>
             </Modal.Title>
           </Modal.Header>
@@ -1020,7 +1020,7 @@ export default function DoctorSchedulePage() {
           <Modal.Body>
             {formError && (
               <Alert variant="danger" className="py-2 small">
-                <AlertTriangle className="me-2"  size="1em"/>
+                <AlertTriangle className="me-2" size="1em" />
                 {formError}
               </Alert>
             )}
@@ -1028,7 +1028,7 @@ export default function DoctorSchedulePage() {
             <div className="p-3 rounded-3 bg-light border mb-3">
               <div className="d-flex justify-content-between align-items-center mb-1">
                 <Form.Label className="small fw-bold text-dark mb-0 d-flex align-items-center gap-2">
-                  <Stethoscope className="text-primary"  size="1em"/>
+                  <Stethoscope className="text-primary" size="1em" />
                   Nhân Sự Phụ Trách Ca Trực (Đồng Bộ Quản Lý Nhân Sự) <span className="text-danger">*</span>
                 </Form.Label>
                 <Badge bg="secondary-subtle" text="secondary" className="border d-flex align-items-center gap-1">
@@ -1064,7 +1064,7 @@ export default function DoctorSchedulePage() {
                       const mappedRole = roleMap[rawRole] || st.role || 'Doctor';
                       const defaultDept = st.department || st.doctorProfile?.specialty ||
                         (rawRole === 'doctor' ? 'Khoa Khám Bệnh' :
-                         (rawRole === 'lab' || rawRole === 'lab_technician' || rawRole === 'manager' ? 'Khoa Xét Nghiệm' : 'Bộ Phận Tiếp Đón'));
+                          (rawRole === 'lab' || rawRole === 'lab_technician' || rawRole === 'manager' ? 'Khoa Xét Nghiệm' : 'Bộ Phận Tiếp Đón'));
                       setFormData(prev => ({
                         ...prev,
                         employeeId: st.id,
@@ -1083,12 +1083,12 @@ export default function DoctorSchedulePage() {
                     const rawRole = String(emp.role || '').toLowerCase();
                     const roleLabel =
                       rawRole === 'doctor' ? 'Bác sĩ' :
-                      (rawRole === 'lab' || rawRole === 'lab_technician' || rawRole === 'labtech') ? 'KTV Xét nghiệm' :
-                      rawRole === 'manager' ? 'Quản lý Lab' :
-                      rawRole === 'receptionist' ? 'Lễ tân' : 'Quản trị';
+                        (rawRole === 'lab' || rawRole === 'lab_technician' || rawRole === 'labtech') ? 'KTV Xét nghiệm' :
+                          rawRole === 'manager' ? 'Quản lý Lab' :
+                            rawRole === 'receptionist' ? 'Lễ tân' : 'Quản trị';
                     const dept = emp.department || emp.doctorProfile?.specialty ||
                       (rawRole === 'doctor' ? 'Khoa Khám Bệnh' :
-                       (rawRole === 'lab' || rawRole === 'lab_technician' || rawRole === 'manager') ? 'Khoa Xét Nghiệm' : 'Bộ Phận Tiếp Đón');
+                        (rawRole === 'lab' || rawRole === 'lab_technician' || rawRole === 'manager') ? 'Khoa Xét Nghiệm' : 'Bộ Phận Tiếp Đón');
                     return (
                       <option key={emp.id} value={emp.id}>
                         {emp.fullName || emp.username} — {dept} ({roleLabel}) [Mã: {emp.employeeCode || emp.username || emp.id}]
@@ -1132,10 +1132,10 @@ export default function DoctorSchedulePage() {
                     type="text"
                     value={
                       formData.employeeRole === 'Doctor' ? 'Bác sĩ (Doctor)' :
-                      formData.employeeRole === 'LabTech' ? 'KTV Xét nghiệm (LabTech)' :
-                      formData.employeeRole === 'LabHead' ? 'Trưởng khoa XN (LabHead)' :
-                      formData.employeeRole === 'Receptionist' ? 'Lễ tân (Receptionist)' :
-                      formData.employeeRole || '—'
+                        formData.employeeRole === 'LabTech' ? 'KTV Xét nghiệm (LabTech)' :
+                          formData.employeeRole === 'LabHead' ? 'Trưởng khoa XN (LabHead)' :
+                            formData.employeeRole === 'Receptionist' ? 'Lễ tân (Receptionist)' :
+                              formData.employeeRole || '—'
                     }
                     readOnly
                     className="bg-light fw-semibold text-secondary"
@@ -1220,7 +1220,7 @@ export default function DoctorSchedulePage() {
                   <option value="Morning">Ca Sáng (Morning)</option>
                   <option value="Afternoon">Ca Chiều (Afternoon)</option>
                   <option value="Evening">Ca Tối / Ngoài Giờ (Evening)</option>
-                                    <option value="FullDay">Cả Ngày (FullDay)</option>
+                  <option value="FullDay">Cả Ngày (FullDay)</option>
                 </Form.Select>
               </Col>
 
@@ -1321,7 +1321,7 @@ export default function DoctorSchedulePage() {
       >
         <Modal.Header closeButton className="bg-light">
           <Modal.Title className="fs-5 fw-bold d-flex align-items-center gap-2">
-            <Eye className="text-primary"  size="1em"/>
+            <Eye className="text-primary" size="1em" />
             <span>Chi Tiết Ca Làm Việc & Phân Công Nhân Sự</span>
           </Modal.Title>
         </Modal.Header>
@@ -1368,7 +1368,7 @@ export default function DoctorSchedulePage() {
                     <div className="p-3 border rounded-3 h-100 bg-white">
                       <div className="small fw-semibold text-muted text-uppercase mb-2 d-flex align-items-center justify-content-between">
                         <span className="d-flex align-items-center gap-2">
-                          <Stethoscope className="text-primary"  size="1em"/>
+                          <Stethoscope className="text-primary" size="1em" />
                           Thông Tin Nhân Sự Trực
                         </span>
                         <Badge bg="success-subtle" className="text-success border border-success-subtle">
@@ -1412,7 +1412,7 @@ export default function DoctorSchedulePage() {
                     <div className="p-3 border rounded-3 h-100 bg-white d-flex flex-column justify-content-between">
                       <div>
                         <div className="small fw-semibold text-muted text-uppercase mb-2 d-flex align-items-center gap-2">
-                          <Clock className="text-primary"  size="1em"/>
+                          <Clock className="text-primary" size="1em" />
                           Thời Gian &amp; Vị Trí Làm Việc
                         </div>
                         <div className="d-flex flex-column gap-2 small">
@@ -1493,14 +1493,14 @@ export default function DoctorSchedulePage() {
       >
         <Modal.Header closeButton={!deleting} className="bg-danger-subtle text-danger">
           <Modal.Title className="fs-5 fw-bold d-flex align-items-center gap-2">
-            <Trash2  size="1em"/>
+            <Trash2 size="1em" />
             <span>Xác Nhận Xoá Ca Làm Việc</span>
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
           {deleteError && (
             <Alert variant="danger" className="py-2 small">
-              <AlertTriangle className="me-2"  size="1em"/>
+              <AlertTriangle className="me-2" size="1em" />
               {deleteError}
             </Alert>
           )}
@@ -1517,7 +1517,7 @@ export default function DoctorSchedulePage() {
               </div>
               {(deletingShift.currentPatientsCount || 0) > 0 && (
                 <Alert variant="warning" className="py-2 small mb-0">
-                  <AlertTriangle className="me-1"  size="1em"/>
+                  <AlertTriangle className="me-1" size="1em" />
                   Ca trực này đang có <strong>{deletingShift.currentPatientsCount}</strong> bệnh nhân đã đăng ký. Hệ thống sẽ chặn xoá nếu còn lịch hẹn hoạt động.
                 </Alert>
               )}

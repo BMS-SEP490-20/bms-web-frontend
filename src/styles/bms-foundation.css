@@ -7,13 +7,13 @@
   --bs-font-monospace: var(--font-mono);
   --bs-border-color: transparent;
 
-  --fs-xs: 12px;
-  --fs-sm: 13px;
-  --fs-md: 14px;
-  --fs-lg: 16px;
-  --fs-xl: 20px;
-  --fs-2xl: 28px;
-  --fs-3xl: 36px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 14.5px;
+  --fs-xl: 16.5px;
+  --fs-2xl: 20px;
+  --fs-3xl: 24px;
 
   --r-sm: 8px;
   --r-md: 12px;
@@ -78,15 +78,15 @@ hr { border: none; border-top: 1px solid #E2E8F0; margin: 20px 0; opacity: 1; }
 .badge[class*="bg-"]:not([style*="background"]),
 .badge[class*="text-bg-"]:not([style*="background"]) {
   background: #F1F5F9 !important;
-  padding: 4px 10px !important;
-  font-size: var(--fs-xs) !important;
+  padding: 3px 8px !important;
+  font-size: 11px !important;
   font-weight: 600 !important;
   display: inline-flex !important;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   color: #475569 !important;
   border-radius: 9999px !important;
-  line-height: 1.25 !important;
+  line-height: 1.2 !important;
 }
 .badge[class*="bg-"]:not([style*="background"])::before,
 .badge[class*="text-bg-"]:not([style*="background"])::before {
@@ -123,7 +123,7 @@ hr { border: none; border-top: 1px solid #E2E8F0; margin: 20px 0; opacity: 1; }
   background: #F8FAFC !important;
   border: 1px solid #DDE3EA !important;
   border-radius: var(--r-md) !important;
-  height: 38px !important;
+  height: 34px !important;
   font-size: var(--fs-sm) !important;
   color: #0F172A !important;
   box-shadow: none !important;

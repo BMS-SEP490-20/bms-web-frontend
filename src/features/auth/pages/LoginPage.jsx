@@ -61,12 +61,11 @@ function normalizeAuthenticatedUser(rawUser) {
 }
 
 /**
- * Security: Gate demo test credentials to DEV mode only (or explicit VITE_ENABLE_DEMO_LOGIN flag).
- * In production builds, this prevents shipping seed passwords/credentials in the client bundle.
+ * Controls whether the quick demo login bar is enabled (enabled by default unless explicitly set to "false").
  */
-const IS_DEV_OR_DEMO = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === "true";
+const IS_DEV_OR_DEMO = import.meta.env.VITE_ENABLE_DEMO_LOGIN !== "false";
 
-const DEMO_ROLES = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === "true" ? [
+const DEMO_ROLES = IS_DEV_OR_DEMO ? [
   { id: 'admin', name: 'Admin', title: 'Quản Trị Viên', username: 'admin_bms', password: 'Admin@123', desc: 'Quản trị hệ thống, danh mục, audit log' },
   { id: 'manager', name: 'Manager', title: 'Quản Lý Lab', username: 'manager_lananh', password: 'Admin@123', desc: 'Duyệt KQ, kiểm soát QC, thống kê TAT' },
   { id: 'doctor', name: 'Doctor', title: 'Bác Sĩ', username: 'dr_nguyenminh', password: 'Admin@123', desc: 'Chỉ định xét nghiệm, kết luận bệnh án' },
@@ -80,12 +79,12 @@ const DEMO_ROLES = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN
  * 1=Admin, 6=Manager, 2=Doctor, 3=Lab, 4=Receptionist, 5=Patient.
  */
 const QUICK_LOGIN_ROLES = IS_DEV_OR_DEMO ? [
-  { id: "admin", roleName: "Admin", title: "Admin", username: "admin_bms", password: "Admin@123", color: "#2563EB", icon: ShieldCheck },
-  { id: "manager", roleName: "Manager", title: "Quản Lý", username: "manager_lananh", password: "Admin@123", color: "#4F46E5", icon: Briefcase },
-  { id: "doctor", roleName: "Doctor", title: "Bác Sĩ", username: "dr_nguyenminh", password: "Admin@123", color: "#0D9488", icon: Stethoscope },
-  { id: "lab", roleName: "Lab", title: "KTV Lab", username: "tech_quochung", password: "Admin@123", color: "#16A34A", icon: FlaskConical },
-  { id: "receptionist", roleName: "Receptionist", title: "Lễ Tân", username: "recep_lananh", password: "Admin@123", color: "#D97706", icon: IdCard },
-  { id: "patient", roleName: "Patient", title: "Bệnh Nhân", username: "patient_tranvanan", password: "Admin@123", color: "#7C3AED", icon: User },
+  { id: "admin", roleName: "Admin", title: "Admin", username: "admin_bms", password: "Admin@123", icon: ShieldCheck },
+  { id: "manager", roleName: "Manager", title: "Quản Lý", username: "manager_lananh", password: "Admin@123", icon: Briefcase },
+  { id: "doctor", roleName: "Doctor", title: "Bác Sĩ", username: "dr_nguyenminh", password: "Admin@123", icon: Stethoscope },
+  { id: "lab", roleName: "Lab", title: "KTV Lab", username: "tech_quochung", password: "Admin@123", icon: FlaskConical },
+  { id: "receptionist", roleName: "Receptionist", title: "Lễ Tân", username: "recep_lananh", password: "Admin@123", icon: IdCard },
+  { id: "patient", roleName: "Patient", title: "Bệnh Nhân", username: "patient_tranvanan", password: "Admin@123", icon: User },
 ] : [];
 
 export default function LoginPage({
@@ -667,17 +666,12 @@ export default function LoginPage({
         </form>
 
         {IS_DEV_OR_DEMO && QUICK_LOGIN_ROLES.length > 0 && (
-          <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #F1F5F9' }}>
-            <div className="d-flex align-items-center justify-content-between mb-2">
-              <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#64748B' }}>
-                Đăng nhập nhanh (Dev)
-              </span>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: '#1E60E6', background: '#EFF6FF', padding: '2px 8px', borderRadius: '999px' }}>
-                6 vai trò
-              </span>
+          <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #F1F5F9' }}>
+            <div style={{ fontSize: '11px', fontWeight: 500, color: '#94A3B8', marginBottom: '6px' }}>
+              Đăng nhập nhanh (Demo / Test)
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '5px' }}>
               {QUICK_LOGIN_ROLES.map((r) => {
                 const isSelectedLoading = activeQuickRole === r.id;
                 const IconComponent = r.icon;
@@ -691,50 +685,37 @@ export default function LoginPage({
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '7px',
-                      padding: '8px 10px',
+                      justifyContent: 'center',
+                      gap: '5px',
+                      padding: '5px 8px',
                       backgroundColor: '#F8FAFC',
                       border: '1px solid #E2E8F0',
-                      borderRadius: '10px',
-                      color: '#0F172A',
+                      borderRadius: '6px',
+                      color: '#475569',
                       cursor: (loading || isLocked) ? 'not-allowed' : 'pointer',
                       opacity: loading && !isSelectedLoading ? 0.55 : 1,
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                      textAlign: 'left',
-                      transition: 'border-color 0.15s ease, background-color 0.15s ease'
+                      fontSize: '11.5px',
+                      fontWeight: 500,
+                      transition: 'border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease'
                     }}
                     onMouseEnter={(e) => {
                       if (!loading && !isLocked) {
-                        e.currentTarget.style.backgroundColor = '#FFFFFF';
-                        e.currentTarget.style.borderColor = r.color;
+                        e.currentTarget.style.backgroundColor = '#F1F5F9';
+                        e.currentTarget.style.borderColor = '#CBD5E1';
+                        e.currentTarget.style.color = '#0F172A';
                       }
                     }}
                     onMouseLeave={(e) => {
                       e.currentTarget.style.backgroundColor = '#F8FAFC';
                       e.currentTarget.style.borderColor = '#E2E8F0';
+                      e.currentTarget.style.color = '#475569';
                     }}
                   >
-                    <span
-                      style={{
-                        width: '24px',
-                        height: '24px',
-                        borderRadius: '7px',
-                        backgroundColor: '#FFFFFF',
-                        border: '1px solid #E2E8F0',
-                        color: r.color,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0
-                      }}
-                    >
-                      {isSelectedLoading ? (
-                        <Spinner animation="border" size="sm" style={{ width: '11px', height: '11px', borderWidth: '2px', color: r.color }} />
-                      ) : (
-                        <IconComponent size={13} strokeWidth={2} />
-                      )}
-                    </span>
+                    {isSelectedLoading ? (
+                      <Spinner animation="border" size="sm" style={{ width: '11px', height: '11px', borderWidth: '1.5px', color: '#475569', flexShrink: 0 }} />
+                    ) : (
+                      <IconComponent size={12} strokeWidth={1.8} style={{ color: '#64748B', flexShrink: 0 }} />
+                    )}
                     <span className="text-truncate">{r.title}</span>
                   </button>
                 );

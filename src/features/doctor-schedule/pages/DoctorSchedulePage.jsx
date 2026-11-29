@@ -804,6 +804,7 @@ export default function DoctorSchedulePage() {
               }}
               onSelectShift={handleOpenDetail}
               onCreateShift={handleOpenCreate}
+              onDeleteShift={handleOpenDelete}
               canManage={canManageShifts}
               loading={loading}
             />
@@ -1458,15 +1459,26 @@ export default function DoctorSchedulePage() {
         </Modal.Body>
         <Modal.Footer className="bg-light">
           {detailShift && canManageShifts && (
-            <Button
-              variant="outline-primary"
-              onClick={() => {
-                setShowDetailModal(false);
-                handleOpenEdit(detailShift);
-              }}
-            >
-              <SquarePen className="me-1"  size="1em"/> Chỉnh sửa ca này
-            </Button>
+            <>
+              <Button
+                variant="outline-danger"
+                onClick={() => {
+                  setShowDetailModal(false);
+                  handleOpenDelete(detailShift);
+                }}
+              >
+                <Trash2 className="me-1" size="1em" /> Xoá ca trực
+              </Button>
+              <Button
+                variant="outline-primary"
+                onClick={() => {
+                  setShowDetailModal(false);
+                  handleOpenEdit(detailShift);
+                }}
+              >
+                <SquarePen className="me-1" size="1em" /> Chỉnh sửa ca này
+              </Button>
+            </>
           )}
           <Button variant="secondary" onClick={() => setShowDetailModal(false)}>
             Đóng

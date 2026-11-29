@@ -60,6 +60,7 @@ const MENU_SECTIONS = [
     items: [
       { id: 'mgr-dash', path: '/dashboard', label: 'Tổng Quan Điều Hành', icon: Gauge, roles: [MANAGER] },
       { id: 'mgr-approval', path: '/laboratory/verify-results', label: 'Thẩm Định Kỹ Thuật', icon: CheckCircle2, roles: [MANAGER] },
+      { id: 'mgr-biochem', path: '/laboratory/biochemical-results', label: 'Tra Cứu Kết Quả Sinh Hóa & XN', icon: Search, roles: [MANAGER] },
       { id: 'mgr-qc', path: '/qc/management', label: 'Kiểm Soát Chất Lượng (QC)', icon: FlaskConical, roles: [MANAGER] },
       { id: 'mgr-qc-flags', path: '/manager/qc-flags', label: 'Cảnh Báo Vi Phạm Westgard', icon: AlertTriangle, roles: [MANAGER] },
       { id: 'mgr-schedule', path: '/manage/schedule', label: 'Phân Bổ & Xếp Lịch Ca Trực', icon: Clock, roles: [MANAGER] },
@@ -98,7 +99,8 @@ const MENU_SECTIONS = [
       { id: 'lab-sample-list', path: '/laboratory/sample-list', label: 'Tiếp Nhận Chỉ Định & Barcode', icon: LucideBarcode, roles: [LAB] },
       { id: 'lab-queue', path: '/lab/queue', label: 'Hàng Đợi & Lấy Mẫu', icon: Clock, roles: [LAB] },
       { id: 'lab-checkin', path: '/laboratory/checkinsample', label: 'Tiếp Nhận & Xử Lý Ống Mẫu', icon: TestTube2, roles: [LAB] },
-      { id: 'lab-enter-results', path: '/laboratory/enter-test-results', label: 'Nhập Kết Quả Xét Nghiệm', icon: FlaskConical, roles: [LAB] }
+      { id: 'lab-enter-results', path: '/laboratory/enter-test-results', label: 'Nhập Kết Quả Xét Nghiệm', icon: FlaskConical, roles: [LAB] },
+      { id: 'lab-biochem', path: '/laboratory/biochemical-results', label: 'Tra Cứu Kết Quả Sinh Hóa & XN', icon: Search, roles: [LAB] }
     ]
   },
   {

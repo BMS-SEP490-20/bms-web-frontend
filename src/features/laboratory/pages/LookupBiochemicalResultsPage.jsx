@@ -231,7 +231,9 @@ export default function LookupBiochemicalResultsPage() {
       <div className="bms-page-header-card mb-3">
         <div className="bms-page-header-content flex-column align-items-start">
           <div className="bms-page-title-row">
-            <h1 className="bms-page-title">Duyệt kết quả xét nghiệm</h1>
+            <h1 className="bms-page-title">
+              {canApprove ? 'Tra cứu & Duyệt kết quả xét nghiệm' : 'Tra cứu kết quả sinh hóa & xét nghiệm'}
+            </h1>
           </div>
           <p className="text-muted small m-0 mt-1">
             Danh sách kết quả xét nghiệm từ Phòng Lab gửi sang. Bấm <strong>Duyệt kết quả</strong> để mở trang xem chi tiết chỉ số và phê duyệt.

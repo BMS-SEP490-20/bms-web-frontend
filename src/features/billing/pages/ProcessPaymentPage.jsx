@@ -4,14 +4,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../../config/api';
-import { ROLES, resolveRoleId, getStoredUser } from '../../../constants/roles';
 import './ProcessPaymentPage.css';
 
 function money(value) {
   return `${new Intl.NumberFormat('vi-VN').format(value || 0)} đ`;
 }
 
-function Invoice({ checkout, onDone, onBack, onSimulatePay, isSimulating, allowSimulate, isPatient }) {
+function Invoice({ checkout, onDone, onBack }) {
   return (
     <section className="bms-sepay-card">
       <header className="bms-sepay-head">
@@ -47,37 +46,6 @@ function Invoice({ checkout, onDone, onBack, onSimulatePay, isSimulating, allowS
         <div className="is-amount"><dt>Số tiền</dt><dd>{money(checkout.amount)}</dd></div>
       </dl>
 
-      {!checkout.paid && allowSimulate ? (
-        <button
-          type="button"
-          className="bms-sepay-simulate-btn"
-          onClick={onSimulatePay}
-          disabled={isSimulating}
-          style={{
-            backgroundColor: '#10b981',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: '9999px',
-            padding: '11px 20px',
-            fontWeight: '600',
-            fontSize: '0.9rem',
-            cursor: isSimulating ? 'not-allowed' : 'pointer',
-            width: '100%',
-            marginBottom: '0.75rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '8px'
-          }}
-        >
-          {isSimulating
-            ? 'Đang xác nhận...'
-            : isPatient
-              ? 'Thanh Toán Nhanh (Demo Sandbox)'
-              : 'Xác nhận đã thanh toán'}
-        </button>
-      ) : null}
-
       {checkout.paid ? (
         <button type="button" className="bms-sepay-done" onClick={onDone}>Xem lịch của tôi (Đã cấp mã QR)</button>
       ) : null}
@@ -90,34 +58,11 @@ export default function ProcessPaymentPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const appointmentId = searchParams.get('appointmentId') || searchParams.get('id') || '';
-  const isPatient = resolveRoleId(getStoredUser()) === ROLES.PATIENT;
   const [checkout, setCheckout] = useState(null);
-  const allowSimulate = Boolean(checkout?.allowSandbox ?? !isPatient);
   const [error, setError] = useState('');
-  const [simulateError, setSimulateError] = useState('');
   const [loading, setLoading] = useState(true);
   const [paidNotice, setPaidNotice] = useState(false);
-  const [isSimulating, setIsSimulating] = useState(false);
   const noticed = useRef(false);
-
-  const handleSimulatePay = async () => {
-    if (!appointmentId || isSimulating) return;
-    try {
-      setIsSimulating(true);
-      setSimulateError('');
-      const res = await api.post(`/payments/sepay/simulate/${encodeURIComponent(appointmentId)}`);
-      if (res.data?.success) {
-        setPaidNotice(true);
-
-        const full = await api.get(`/payments/sepay/checkout/${encodeURIComponent(appointmentId)}`);
-        setCheckout(full.data?.data || null);
-      }
-    } catch (err) {
-      setSimulateError(err?.response?.data?.message || 'Không thể xác nhận thanh toán lúc này.');
-    } finally {
-      setIsSimulating(false);
-    }
-  };
 
   useEffect(() => {
     if (!checkout?.paid || noticed.current) return undefined;
@@ -193,19 +138,10 @@ export default function ProcessPaymentPage() {
   return (
     <div className="bms-sepay-page">
       {paidNotice ? <div className="bms-sepay-toast" role="status">Đã nhận thanh toán.</div> : null}
-      {simulateError ? (
-        <div className="alert alert-danger py-2 px-3 mb-3 small text-center" role="alert">
-          {simulateError}
-        </div>
-      ) : null}
       <Invoice
         checkout={checkout}
         onDone={() => navigate('/appointments')}
         onBack={() => navigate(-1)}
-        onSimulatePay={handleSimulatePay}
-        isSimulating={isSimulating}
-        allowSimulate={allowSimulate}
-        isPatient={isPatient}
       />
     </div>
   );

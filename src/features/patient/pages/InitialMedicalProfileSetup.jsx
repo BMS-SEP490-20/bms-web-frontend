@@ -276,7 +276,21 @@ export default function InitialMedicalProfileSetup() {
     if (!phoneRegex.test((demographics.phoneNumber || '').trim())) {
       newErrors.phoneNumber = 'Số điện thoại không hợp lệ (10 số, đầu 03/05/07/08/09).';
     }
-    if (!demographics.dateOfBirth) newErrors.dateOfBirth = 'Vui lòng chọn ngày sinh.';
+    if (!demographics.dateOfBirth) {
+      newErrors.dateOfBirth = 'Vui lòng chọn ngày sinh.';
+    } else {
+      const dobDate = new Date(demographics.dateOfBirth);
+      const nowDate = new Date();
+      const todayStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+      const min18Date = new Date(nowDate.getFullYear() - 18, nowDate.getMonth(), nowDate.getDate());
+      if (Number.isNaN(dobDate.getTime()) || dobDate >= todayStart) {
+        newErrors.dateOfBirth = 'Ngày sinh không được ở ngày hiện tại hoặc tương lai.';
+      } else if (dobDate > min18Date) {
+        newErrors.dateOfBirth = 'Chủ tài khoản phải đủ từ 18 tuổi trở lên tính đến hiện tại.';
+      } else if (dobDate.getFullYear() < 1900) {
+        newErrors.dateOfBirth = 'Ngày sinh không hợp lệ.';
+      }
+    }
     if (!demographics.gender) newErrors.gender = 'Vui lòng chọn giới tính.';
     if (!bloodType) newErrors.bloodType = 'Vui lòng chọn nhóm máu hoặc "Chưa rõ nhóm máu".';
     if (!heightCm) newErrors.heightCm = 'Vui lòng nhập chiều cao.';
@@ -490,6 +504,8 @@ export default function InitialMedicalProfileSetup() {
                   <Form.Control
                     id="dateOfBirth"
                     type="date"
+                    min="1900-01-01"
+                    max={new Date(new Date().getFullYear() - 18, new Date().getMonth(), new Date().getDate()).toLocaleDateString('en-CA')}
                     value={demographics.dateOfBirth}
                     isInvalid={!!errors.dateOfBirth}
                     onChange={(e) => {

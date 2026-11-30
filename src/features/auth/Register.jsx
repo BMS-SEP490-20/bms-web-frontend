@@ -258,10 +258,15 @@ export default function Register() {
           error = 'Vui lòng chọn ngày sinh của bệnh nhân.';
         } else {
           const dob = new Date(value);
+          const now = new Date();
+          const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          const min18Date = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
           if (isNaN(dob.getTime())) {
             error = 'Ngày sinh không hợp lệ.';
-          } else if (dob > new Date()) {
-            error = 'Ngày sinh không được lớn hơn ngày hiện tại.';
+          } else if (dob >= todayStart) {
+            error = 'Ngày sinh không được ở ngày hiện tại hoặc tương lai.';
+          } else if (dob > min18Date) {
+            error = 'Người đăng ký tài khoản phải đủ từ 18 tuổi trở lên tính đến hiện tại.';
           } else if (dob.getFullYear() < 1900) {
             error = 'Năm sinh không hợp lệ (phải từ năm 1900 trở lại đây).';
           }
@@ -930,6 +935,8 @@ export default function Register() {
                         <Form.Control
                           type="date"
                           name="dateOfBirth"
+                          min="1900-01-01"
+                          max={new Date(new Date().getFullYear() - 18, new Date().getMonth(), new Date().getDate()).toLocaleDateString('en-CA')}
                           value={formData.dateOfBirth}
                           onChange={handleChange}
                           onBlur={handleBlur}

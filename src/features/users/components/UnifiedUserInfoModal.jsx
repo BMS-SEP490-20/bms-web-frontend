@@ -96,6 +96,27 @@ const UnifiedUserInfoModal = ({
     setSaving(true);
     try {
       if (activeTab === 'account' || activeTab === 'medical') {
+        if (accountForm.dateOfBirth) {
+          const dobDate = new Date(accountForm.dateOfBirth);
+          const nowDate = new Date();
+          const todayStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+          const min18Date = new Date(nowDate.getFullYear() - 18, nowDate.getMonth(), nowDate.getDate());
+          if (Number.isNaN(dobDate.getTime()) || dobDate >= todayStart) {
+            setError('Ngày sinh không được ở ngày hiện tại hoặc tương lai.');
+            setSaving(false);
+            return;
+          }
+          if (dobDate > min18Date) {
+            setError('Nhân sự / chủ tài khoản phải đủ từ 18 tuổi trở lên tính đến hiện tại.');
+            setSaving(false);
+            return;
+          }
+          if (dobDate.getFullYear() < 1900) {
+            setError('Ngày sinh không hợp lệ (từ năm 1900 trở đi).');
+            setSaving(false);
+            return;
+          }
+        }
         if (onSaveAccount) {
           await onSaveAccount({ ...user, ...accountForm });
         }
@@ -225,6 +246,8 @@ const UnifiedUserInfoModal = ({
                     <Form.Label className="fw-semibold small text-secondary">Ngày sinh</Form.Label>
                     <Form.Control
                       type="date"
+                      min="1900-01-01"
+                      max={new Date(new Date().getFullYear() - 18, new Date().getMonth(), new Date().getDate()).toLocaleDateString('en-CA')}
                       value={accountForm.dateOfBirth || ''}
                       onChange={e => setAccountForm({ ...accountForm, dateOfBirth: e.target.value })}
                       disabled={!isEditing}

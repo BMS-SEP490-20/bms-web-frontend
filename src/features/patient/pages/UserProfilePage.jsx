@@ -391,12 +391,18 @@ export const UserProfilePage = () => {
     if (formData.dateOfBirth) {
       const dobDate = new Date(formData.dateOfBirth);
       const nowDate = new Date();
-      if (Number.isNaN(dobDate.getTime()) || dobDate > nowDate) {
-        setErrorMessage('Ngày sinh không hợp lệ hoặc nằm ở tương lai.');
+      const todayStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+      const min18Date = new Date(nowDate.getFullYear() - 18, nowDate.getMonth(), nowDate.getDate());
+      if (Number.isNaN(dobDate.getTime()) || dobDate >= todayStart) {
+        setErrorMessage('Ngày sinh không được ở ngày hiện tại hoặc tương lai.');
+        return;
+      }
+      if (dobDate > min18Date) {
+        setErrorMessage('Chủ tài khoản phải đủ từ 18 tuổi trở lên tính đến hiện tại.');
         return;
       }
       const ageYears = (nowDate.getTime() - dobDate.getTime()) / (365.25 * 24 * 3600 * 1000);
-      if (ageYears > 130) {
+      if (ageYears > 130 || dobDate.getFullYear() < 1900) {
         setErrorMessage('Ngày sinh không hợp lệ (tuổi vượt quá 130 năm).');
         return;
       }
@@ -929,6 +935,8 @@ export const UserProfilePage = () => {
                           <Form.Control
                             type="date"
                             name="dateOfBirth"
+                            min="1900-01-01"
+                            max={new Date(new Date().getFullYear() - 18, new Date().getMonth(), new Date().getDate()).toLocaleDateString('en-CA')}
                             className="bms-profile-input"
                             value={formData.dateOfBirth}
                             onChange={handleInputChange}

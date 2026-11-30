@@ -65,8 +65,11 @@ export function RegisterWalkInPage({ onSuccess }) {
     if (key === 'dateOfBirth') {
       if (!val) return 'Ngày sinh không được để trống.';
       const selectedDate = new Date(val);
-      const today = new Date();
-      if (selectedDate > today) return 'Ngày sinh không được ở thời điểm tương lai.';
+      const now = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const min18Date = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
+      if (selectedDate >= todayStart) return 'Ngày sinh không được ở ngày hiện tại hoặc tương lai.';
+      if (selectedDate > min18Date) return 'Người đăng ký phải đủ từ 18 tuổi trở lên tính đến hiện tại.';
       if (selectedDate.getFullYear() < 1900) return 'Ngày sinh không hợp lệ (từ năm 1900 trở đi).';
     }
     if (key === 'phone') {
@@ -107,7 +110,7 @@ export function RegisterWalkInPage({ onSuccess }) {
     }));
   };
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = new Date(new Date().getFullYear() - 18, new Date().getMonth(), new Date().getDate()).toLocaleDateString('en-CA');
 
   const set = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));

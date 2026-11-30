@@ -299,8 +299,15 @@ export default function CheckInPage() {
       return;
     }
     const dobDate = new Date(guestForm.dateOfBirth);
-    if (dobDate > new Date()) {
-      setCreateError('Ngày sinh không được lớn hơn ngày hiện tại.');
+    const nowDate = new Date();
+    const todayStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+    const min18Date = new Date(nowDate.getFullYear() - 18, nowDate.getMonth(), nowDate.getDate());
+    if (dobDate >= todayStart) {
+      setCreateError('Ngày sinh không được ở ngày hiện tại hoặc tương lai.');
+      return;
+    }
+    if (dobDate > min18Date) {
+      setCreateError('Người đăng ký phải đủ từ 18 tuổi trở lên tính đến hiện tại.');
       return;
     }
     const phoneClean = guestForm.phoneNumber.trim();
@@ -762,7 +769,8 @@ export default function CheckInPage() {
                   <Form.Control
                     type="date"
                     required
-                    max={new Date().toISOString().split('T')[0]}
+                    min="1900-01-01"
+                    max={new Date(new Date().getFullYear() - 18, new Date().getMonth(), new Date().getDate()).toLocaleDateString('en-CA')}
                     value={guestForm.dateOfBirth}
                     onChange={(e) => handleGuestFieldChange('dateOfBirth', e.target.value)}
                   />

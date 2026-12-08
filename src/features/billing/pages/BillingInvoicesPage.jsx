@@ -20,7 +20,7 @@ import {
 } from '../api/billingApi';
 import { getPackages } from '../../admin/api/packageApi';
 import ReceiptPrintModal from '../components/ReceiptPrintModal';
-import VatInvoiceModal, { numberToVietnameseWords } from '../components/VatInvoiceModal';
+import { numberToVietnameseWords } from '../components/VatInvoiceModal';
 import { ROLES, getStoredUser, hasRole } from '../../../constants/roles';
 
 export default function BillingInvoicesPage() {
@@ -36,8 +36,6 @@ export default function BillingInvoicesPage() {
   const [searchTerm, setSearchTerm] = useState('');
 
   const [printData, setPrintData] = useState(null);
-  const [showVatModal, setShowVatModal] = useState(false);
-  const [vatInvoiceData, setVatInvoiceData] = useState(null);
   const [showPayModal, setShowPayModal] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState(1);
@@ -85,6 +83,10 @@ export default function BillingInvoicesPage() {
     }
   }
 
+  /**
+   * Loads official receipt print payload for a paid invoice and opens the receipt modal.
+   * @param {Object} invoice Invoice row item.
+   */
   const handleOpenPrint = async (invoice) => {
     if (invoice.status !== 1 && invoice.status !== 'Paid') {
       setError('Chỉ có thể in biên lai cho hóa đơn đã thanh toán.');
@@ -104,26 +106,6 @@ export default function BillingInvoicesPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleOpenVat = (invoice) => {
-    setVatInvoiceData({
-      ...invoice,
-      invoiceNumber: invoice.invoiceCode || invoice.invoiceNumber,
-      amount: invoice.finalAmount || invoice.totalAmount,
-      packageName: invoice.items?.[0]?.itemName || 'Dịch vụ xét nghiệm máu y khoa',
-      items: invoice.items?.map((it, idx) => ({
-        stt: idx + 1,
-        itemName: it.itemName,
-        unit: 'Lần',
-        quantity: it.quantity || 1,
-        unitPrice: it.unitPrice,
-        totalPrice: it.totalPrice,
-        taxRate: 'KCT',
-        taxAmount: 0
-      }))
-    });
-    setShowVatModal(true);
   };
 
   const handlePayInvoice = async () => {
@@ -257,15 +239,12 @@ export default function BillingInvoicesPage() {
               <h1 className="bms-page-title mb-0" style={{ fontSize: '19px', fontWeight: '800', color: '#0f172a' }}>
                 Quầy Thu Viện Phí &amp; Quản Lý Hóa Đơn Dịch Vụ
               </h1>
-              <span className="badge rounded-pill" style={{ background: '#e0f2fe', color: '#0369a1', fontSize: '11px', fontWeight: '700' }}>
-                Chuẩn giấy in POS K80
-              </span>
               <span className="badge rounded-pill" style={{ background: '#ecfdf5', color: '#065f46', fontSize: '11px', fontWeight: '700' }}>
                 Tại quầy thu ngân
               </span>
             </div>
             <p className="text-muted small mb-0 mt-1">
-              Thu ngân viện phí trực tiếp (Tiền mặt / Thẻ POS / VietQR) và in hóa đơn thu phí dịch vụ khổ nhiệt K80.
+              Thu ngân viện phí trực tiếp (Tiền mặt / Thẻ POS / VietQR) và in biên lai thu phí dịch vụ.
             </p>
           </div>
         </div>
@@ -597,46 +576,24 @@ export default function BillingInvoicesPage() {
                                 );
                               })()
                             ) : (
-                              <>
-
-                                <Button
-                                  variant="outline-primary"
-                                  size="sm"
-                                  onClick={() => handleOpenPrint(inv)}
-                                  className="d-inline-flex align-items-center gap-1 shadow-xs fw-semibold"
-                                  style={{
-                                    borderRadius: 9999,
-                                    fontSize: '12px',
-                                    padding: '4px 12px',
-                                    background: '#eff6ff',
-                                    borderColor: '#bfdbfe',
-                                    color: '#1d4ed8'
-                                  }}
-                                  title="In biên lai thu phí khổ nhiệt K80 (máy in POS 80mm)"
-                                >
-                                  <Printer size={11} />
-                                  <span>In Biên Lai</span>
-                                </Button>
-
-                                <Button
-                                  variant="outline-secondary"
-                                  size="sm"
-                                  onClick={() => handleOpenVat(inv)}
-                                  className="d-inline-flex align-items-center gap-1 shadow-xs fw-semibold"
-                                  style={{
-                                    borderRadius: 9999,
-                                    fontSize: '12px',
-                                    padding: '4px 12px',
-                                    background: '#f5f3ff',
-                                    borderColor: '#ddd6fe',
-                                    color: '#6d28d9'
-                                  }}
-                                  title="Xem & in hóa đơn thu phí dịch vụ y tế khổ POS K80"
-                                >
-                                  <Receipt size={11} />
-                                  <span>Hóa Đơn POS</span>
-                                </Button>
-                              </>
+                              <Button
+                                variant="outline-primary"
+                                size="sm"
+                                onClick={() => handleOpenPrint(inv)}
+                                className="d-inline-flex align-items-center gap-1 shadow-xs fw-semibold"
+                                style={{
+                                  borderRadius: 9999,
+                                  fontSize: '12px',
+                                  padding: '4px 12px',
+                                  background: '#eff6ff',
+                                  borderColor: '#bfdbfe',
+                                  color: '#1d4ed8'
+                                }}
+                                title="Xem và in biên lai thu phí"
+                              >
+                                <Printer size={11} />
+                                <span>In biên lai</span>
+                              </Button>
                             )}
                           </div>
                         </td>
@@ -1013,18 +970,6 @@ export default function BillingInvoicesPage() {
           onClose={() => setPrintData(null)}
         />
       )}
-
-      <VatInvoiceModal
-        show={showVatModal}
-        onClose={() => setShowVatModal(false)}
-        invoiceData={vatInvoiceData}
-        patientData={{
-          fullName: vatInvoiceData?.patientName,
-          patientCode: vatInvoiceData?.patientId,
-          citizenId: vatInvoiceData?.patientPhone,
-          address: 'TP. Hồ Chí Minh'
-        }}
-      />
     </div>
   );
 }

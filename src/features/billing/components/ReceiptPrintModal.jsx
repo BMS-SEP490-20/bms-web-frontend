@@ -30,10 +30,10 @@ export default function ReceiptPrintModal({ printData, onClose }) {
       show={Boolean(printData)}
       onClose={onClose}
       modalTitle="Biên Lai Thu Phí Dịch Vụ Y Tế"
-      modalBadge={`POS K80 • Lần in #${printData.printCount || 1}`}
+      modalBadge={`Lần in #${printData.printCount || 1}`}
       modalSubtitle={`Số BL: ${receiptNo} • Thu ngân: ${printData.cashierName || 'Thu ngân BMS'}`}
-      printTitle={`Bien_Lai_POS_K80_${receiptNo}`}
-      printButtonLabel="In Biên Lai POS (K80)"
+      printTitle={`Bien_Lai_${receiptNo}`}
+      printButtonLabel="In biên lai"
       copyText={invoiceCode}
       copyButtonLabel="Sao chép mã HĐ"
       slipProps={{

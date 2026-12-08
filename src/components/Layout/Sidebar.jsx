@@ -63,8 +63,7 @@ const MENU_SECTIONS = [
       { id: 'mgr-biochem', path: '/laboratory/biochemical-results', label: 'Tra Cứu Kết Quả Sinh Hóa & XN', icon: Search, roles: [MANAGER] },
       { id: 'mgr-qc', path: '/qc/management', label: 'Kiểm Soát Chất Lượng (QC)', icon: FlaskConical, roles: [MANAGER] },
       { id: 'mgr-qc-flags', path: '/manager/qc-flags', label: 'Cảnh Báo & Khóa Máy (QC)', icon: AlertTriangle, roles: [MANAGER] },
-      { id: 'mgr-schedule', path: '/manage/schedule', label: 'Phân Bổ & Xếp Lịch Ca Trực', icon: Clock, roles: [MANAGER] },
-      { id: 'mgr-patients', path: '/patients', label: 'Hồ Sơ Bệnh Nhân', icon: Users, roles: [MANAGER] }
+      { id: 'mgr-schedule', path: '/manage/schedule', label: 'Phân Bổ & Xếp Lịch Ca Trực', icon: Clock, roles: [MANAGER] }
     ]
   },
   {
@@ -160,7 +159,7 @@ const MENU_SECTIONS = [
     roles: [RECEPTIONIST],
     items: [
       { id: 'rec-appointments', path: '/appointments', label: 'Sổ Lịch Hẹn Khám (Quầy)', icon: Calendar, roles: [RECEPTIONIST] },
-      { id: 'rec-patients', path: '/patients', label: 'Tra Cứu Hồ Sơ Bệnh Nhân', icon: Users, roles: [RECEPTIONIST] },
+      { id: 'rec-pricing', path: '/receptionist/pricing', label: 'Tra Cứu Giá Dịch Vụ', icon: Search, roles: [RECEPTIONIST] },
       { id: 'rec-shifts', path: '/shifts/view', label: 'Lịch Ca Trực Của Tôi', icon: Clock, roles: [RECEPTIONIST] }
     ]
   },

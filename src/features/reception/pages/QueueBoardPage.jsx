@@ -210,7 +210,7 @@ export default function QueueBoardPage() {
           </span>
           <div className="bms-page-title-row">
             <h1 className="bms-page-title">
-              Bảng Theo Dõi &amp; Điều Phối Hàng Đợi (Realtime)
+              Bảng Theo Dõi &amp; Điều Phối Hàng Đợi (Thời gian thực)
             </h1>
           </div>
           <p className="text-muted mb-0 small" style={{ maxWidth: '850px' }}>
@@ -220,19 +220,25 @@ export default function QueueBoardPage() {
         <div className="bms-page-actions d-flex align-items-center gap-2">
           <div className="d-flex align-items-center">
             <span className="small text-muted me-2 fw-semibold">Quầy phục vụ:</span>
-            <select
-              className="form-select form-select-sm rounded-pill"
-              value={selectedCounter}
-              onChange={(e) => setSelectedCounter(e.target.value)}
-              style={{ width: "220px", backgroundColor: '#FFFFFF', borderColor: 'rgba(226, 232, 240, 1)' }}
-            >
-              <option value="">-- Chọn quầy phục vụ --</option>
-              {(data.counters || []).map((c, i) => (
-                <option key={i} value={c.counterName}>
-                  {c.counterName} {c.staffName ? `(${c.staffName})` : ""}
-                </option>
-              ))}
-            </select>
+            {(() => {
+              const currentCounter = (data.counters || []).find((c) => c.counterName === selectedCounter) || data.counters?.[0];
+              const displayLabel = currentCounter
+                ? `${currentCounter.counterName}${currentCounter.staffName ? ` (${currentCounter.staffName})` : ""}`
+                : selectedCounter || "Quầy Tiếp Đón 01";
+              return (
+                <div
+                  className="rounded-pill px-3 py-1.5 small fw-semibold text-dark border"
+                  style={{
+                    backgroundColor: '#F1F5F9',
+                    borderColor: '#CBD5E1',
+                    userSelect: 'none',
+                    cursor: 'default',
+                  }}
+                >
+                  {displayLabel}
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -265,7 +271,7 @@ export default function QueueBoardPage() {
               <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 w-100">
                 <div>
                   <h5 className="fw-bold mb-1 text-dark d-flex align-items-center gap-2">
-                    <ListOrdered style={{ color: '#1E60E6' }}  size="1em"/>
+                    <ListOrdered style={{ color: '#1E60E6' }} size="1em" />
                     Hàng Đợi Bệnh Nhân Tiếp Đón — Ngày {new Date().toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}
                   </h5>
                   <div className="text-muted small">
@@ -284,99 +290,99 @@ export default function QueueBoardPage() {
                 <table className="table table-hover align-middle mb-0" style={{ tableLayout: 'fixed', width: '100%' }}>
                   <thead style={{ background: '#F8FAFC' }}>
                     <tr>
-                    <th scope="col" style={{ width: "18%" }}>STT &amp; Ưu Tiên</th>
-                    <th scope="col" style={{ width: "28%" }}>Bệnh Nhân</th>
-                    <th scope="col" style={{ width: "28%" }}>Gói Xét Nghiệm</th>
-                    <th scope="col" style={{ width: "26%" }}>Tiếp Nhận &amp; Trạng Thái</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.currentQueue.length === 0 ? (
-                    <tr>
-                      <td colSpan="4" className="text-center py-3 text-muted">
-                        Hiện không có bệnh nhân nào trong hàng đợi.
-                      </td>
+                      <th scope="col" style={{ width: "18%" }}>STT &amp; Ưu Tiên</th>
+                      <th scope="col" style={{ width: "28%" }}>Bệnh Nhân</th>
+                      <th scope="col" style={{ width: "28%" }}>Gói Xét Nghiệm</th>
+                      <th scope="col" style={{ width: "26%" }}>Tiếp Nhận &amp; Trạng Thái</th>
                     </tr>
-                  ) : (
-                    queuePag.paginatedItems.map((ticket) => (
-                      <tr
-                        key={ticket.id}
-                        className={ticket.status === "Called" ? "table-success" : ""}
-                      >
-                        <td>
-                          <div className="fw-bold font-monospace fs-6" style={{ color: '#1E60E6' }}>
-                            {ticket.ticketNumber}
-                          </div>
-                          <div className="mt-1">{getPriorityBadge(ticket.priority)}</div>
-                        </td>
-                        <td style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
-                          <div className="fw-semibold text-dark">
-                            {(() => {
-                              const name = ticket.patientName || '';
-                              if (!name || name.startsWith('PAT-') || name.startsWith('USR-') || name.includes('000000')) {
-                                return ticket.isWalkIn ? `Khách vãng lai (${ticket.ticketNumber})` : `Bệnh nhân (${ticket.ticketNumber})`;
-                              }
-                              return name;
-                            })()}
-                          </div>
-                          <div className="small text-muted font-monospace">
-                            {ticket.patientCode || ticket.ticketNumber}
-                            {ticket.isWalkIn && (
-                              <span className="badge rounded-pill bg-info bg-opacity-10 text-primary border border-info ms-1">
-                                Vãng lai
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="small fw-semibold text-secondary" style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
-                          {ticket.packageName}
-                        </td>
-                        <td>
-                          <div className="d-flex align-items-center justify-content-between gap-2">
-                            <div>{getStatusBadge(ticket.status)}</div>
-                            <button
-                              type="button"
-                              className="btn btn-outline-primary btn-sm rounded-pill px-2 py-0 d-inline-flex align-items-center gap-1"
-                              style={{ fontSize: '11px', lineHeight: '22px' }}
-                              title="In phiếu số thứ tự khổ POS K80"
-                              onClick={() => setPosTicketSlip({
-                                ticketNumber: ticket.ticketNumber,
-                                patientName: (!ticket.patientName || ticket.patientName.startsWith('PAT-') || ticket.patientName.startsWith('USR-'))
-                                  ? (ticket.isWalkIn ? `Khách vãng lai (${ticket.ticketNumber})` : `Bệnh nhân (${ticket.ticketNumber})`)
-                                  : ticket.patientName,
-                                patientCode: ticket.patientCode || ticket.ticketNumber,
-                                packageName: ticket.packageName || 'Tổng phân tích tế bào máu',
-                                roomName: ticket.counterName || 'Phòng Lấy Mẫu 101 • Tầng 1',
-                                isWalkIn: ticket.isWalkIn,
-                                checkedInTime: ticket.checkedInTime || new Date().toLocaleTimeString('vi-VN'),
-                              })}
-                            >
-                              <Printer size={11} /> In STT
-                            </button>
-                          </div>
-                          <div className="font-monospace text-muted mt-1" style={{ fontSize: '11.5px', fontVariantNumeric: 'tabular-nums' }}>
-                            {ticket.checkedInTime} · Chờ {ticket.waitTimeMinutes}p
-                            {ticket.counterName ? ` · ${ticket.counterName}` : ''}
-                          </div>
+                  </thead>
+                  <tbody>
+                    {data.currentQueue.length === 0 ? (
+                      <tr>
+                        <td colSpan="4" className="text-center py-3 text-muted">
+                          Hiện không có bệnh nhân nào trong hàng đợi.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      queuePag.paginatedItems.map((ticket) => (
+                        <tr
+                          key={ticket.id}
+                          className={ticket.status === "Called" ? "table-success" : ""}
+                        >
+                          <td>
+                            <div className="fw-bold font-monospace fs-6" style={{ color: '#1E60E6' }}>
+                              {ticket.ticketNumber}
+                            </div>
+                            <div className="mt-1">{getPriorityBadge(ticket.priority)}</div>
+                          </td>
+                          <td style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                            <div className="fw-semibold text-dark">
+                              {(() => {
+                                const name = ticket.patientName || '';
+                                if (!name || name.startsWith('PAT-') || name.startsWith('USR-') || name.includes('000000')) {
+                                  return ticket.isWalkIn ? `Khách vãng lai (${ticket.ticketNumber})` : `Bệnh nhân (${ticket.ticketNumber})`;
+                                }
+                                return name;
+                              })()}
+                            </div>
+                            <div className="small text-muted font-monospace">
+                              {ticket.patientCode || ticket.ticketNumber}
+                              {ticket.isWalkIn && (
+                                <span className="badge rounded-pill bg-info bg-opacity-10 text-primary border border-info ms-1">
+                                  Vãng lai
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="small fw-semibold text-secondary" style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                            {ticket.packageName}
+                          </td>
+                          <td>
+                            <div className="d-flex align-items-center justify-content-between gap-2">
+                              <div>{getStatusBadge(ticket.status)}</div>
+                              <button
+                                type="button"
+                                className="btn btn-outline-primary btn-sm rounded-pill px-2 py-0 d-inline-flex align-items-center gap-1"
+                                style={{ fontSize: '11px', lineHeight: '22px' }}
+                                title="In phiếu số thứ tự khổ POS K80"
+                                onClick={() => setPosTicketSlip({
+                                  ticketNumber: ticket.ticketNumber,
+                                  patientName: (!ticket.patientName || ticket.patientName.startsWith('PAT-') || ticket.patientName.startsWith('USR-'))
+                                    ? (ticket.isWalkIn ? `Khách vãng lai (${ticket.ticketNumber})` : `Bệnh nhân (${ticket.ticketNumber})`)
+                                    : ticket.patientName,
+                                  patientCode: ticket.patientCode || ticket.ticketNumber,
+                                  packageName: ticket.packageName || 'Tổng phân tích tế bào máu',
+                                  roomName: ticket.counterName || 'Phòng Lấy Mẫu 101 • Tầng 1',
+                                  isWalkIn: ticket.isWalkIn,
+                                  checkedInTime: ticket.checkedInTime || new Date().toLocaleTimeString('vi-VN'),
+                                })}
+                              >
+                                <Printer size={11} /> In STT
+                              </button>
+                            </div>
+                            <div className="font-monospace text-muted mt-1" style={{ fontSize: '11.5px', fontVariantNumeric: 'tabular-nums' }}>
+                              {ticket.checkedInTime} · Chờ {ticket.waitTimeMinutes} phút
+                              {ticket.counterName ? ` · ${ticket.counterName}` : ''}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                page={queuePag.page}
+                totalPages={queuePag.totalPages}
+                totalItems={queuePag.totalItems}
+                pageSize={queuePag.pageSize}
+                onPageChange={queuePag.setPage}
+                onPageSizeChange={queuePag.setPageSize}
+                itemLabel="lượt chờ"
+              />
             </div>
-            <TablePagination
-              page={queuePag.page}
-              totalPages={queuePag.totalPages}
-              totalItems={queuePag.totalItems}
-              pageSize={queuePag.pageSize}
-              onPageChange={queuePag.setPage}
-              onPageSizeChange={queuePag.setPageSize}
-              itemLabel="lượt chờ"
-            />
           </div>
         </div>
-      </div>
 
         <div className="col-12 col-xl-4">
 
@@ -409,7 +415,7 @@ export default function QueueBoardPage() {
                 className="btn btn-lg w-100 mt-4 fw-bold shadow-sm rounded-pill"
                 style={{ backgroundColor: '#1E60E6', borderColor: '#1E60E6', color: '#ffffff' }}
               >
-                <Printer className="me-2"  size="1em"/>
+                <Printer className="me-2" size="1em" />
                 {issuing ? "Đang cấp số..." : (data.nextNumber ? `Cấp STT Vãng Lai (${data.nextNumber})` : "Cấp STT Mới")}
               </button>
             </div>
@@ -427,13 +433,13 @@ export default function QueueBoardPage() {
               <div className="d-flex justify-content-between align-items-center py-2 border-bottom">
                 <span className="text-muted small">Thời gian chờ TB</span>
                 <span className="fw-bold fs-5 font-monospace text-dark" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {data.stats.avgWaitMinutes} min
+                  {data.stats.avgWaitMinutes} phút
                 </span>
               </div>
               <div className="d-flex justify-content-between align-items-center py-2 border-bottom">
                 <span className="text-muted small">Chờ lâu nhất</span>
                 <span className="fw-bold fs-5 font-monospace" style={{ color: '#B45309', fontVariantNumeric: 'tabular-nums' }}>
-                  {data.stats.longestWaitMinutes} min
+                  {data.stats.longestWaitMinutes} phút
                 </span>
               </div>
               <div className="d-flex justify-content-between align-items-center py-2 border-bottom">
@@ -456,27 +462,41 @@ export default function QueueBoardPage() {
               <h3 className="h6 fw-bold mb-0" style={{ color: '#0F172A' }}>Danh Sách Bàn Tiếp Đón</h3>
             </div>
             <div className="card-body p-3">
-              {data.counters.map((c, idx) => (
-                <div key={idx} className={`p-2 rounded-3 mb-2 ${c.status === "Active" ? "bg-light" : ""}`}>
-                  <div className="d-flex justify-content-between align-items-center">
-                    <span className="fw-bold text-dark">{c.counterName}</span>
-                    <span
-                      className={`badge rounded-pill ${
-                        c.status === "Active"
-                          ? "bg-success"
-                          : c.status === "Available"
-                          ? "bg-info text-dark"
-                          : "bg-secondary"
-                      }`}
-                    >
-                      {c.status}
-                    </span>
+              {data.counters.map((c, idx) => {
+                const rawStatus = String(c.status || '').trim();
+                const statusLower = rawStatus.toLowerCase();
+                const statusVi =
+                  statusLower === 'active'
+                    ? 'Đang hoạt động'
+                    : statusLower === 'available'
+                      ? 'Sẵn sàng'
+                      : statusLower === 'busy'
+                        ? 'Đang phục vụ'
+                        : statusLower === 'offline' || statusLower === 'inactive'
+                          ? 'Tạm ngưng'
+                          : rawStatus || 'Đang hoạt động';
+                const badgeClass =
+                  statusLower === 'active'
+                    ? 'bg-success'
+                    : statusLower === 'available'
+                      ? 'bg-info text-dark'
+                      : statusLower === 'busy'
+                        ? 'bg-warning text-dark'
+                        : 'bg-secondary';
+                return (
+                  <div key={idx} className={`p-2 rounded-3 mb-2 ${statusLower === 'active' ? 'bg-light' : ''}`}>
+                    <div className="d-flex justify-content-between align-items-center">
+                      <span className="fw-bold text-dark">{c.counterName}</span>
+                      <span className={`badge rounded-pill ${badgeClass}`}>
+                        {statusVi}
+                      </span>
+                    </div>
+                    <div className="small text-muted mt-1">
+                      {c.staffName} · {c.description}
+                    </div>
                   </div>
-                  <div className="small text-muted mt-1">
-                    {c.staffName} · {c.description}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

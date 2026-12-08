@@ -224,6 +224,8 @@ export default function PushNotificationCenterPage() {
         if (found) {
             setFormRecipientName(found.fullName || found.username || "");
             setFormPlatform(found.defaultPlatform || "Web");
+        } else {
+            setFormRecipientName("");
         }
     };
 
@@ -635,25 +637,47 @@ export default function PushNotificationCenterPage() {
                             <div className="row g-2">
                                 <div className="col-6">
                                     <label className="form-label small fw-semibold text-secondary mb-1">Mã người nhận</label>
-                                    <input
-                                        type="text"
-                                        className="form-control font-monospace"
-                                        value={formUserId}
-                                        onChange={e => setFormUserId(e.target.value)}
-                                        placeholder="User ID"
-                                        required
-                                    />
+                                    <div
+                                        className="font-monospace text-truncate"
+                                        title={formUserId || "Chọn từ danh sách trên"}
+                                        style={{
+                                            backgroundColor: "#E2E8F0",
+                                            border: "1px solid #CBD5E1",
+                                            color: formUserId ? "#475569" : "#94A3B8",
+                                            borderRadius: "9999px",
+                                            padding: "8px 14px",
+                                            fontSize: "0.9rem",
+                                            minHeight: "40px",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            cursor: "not-allowed",
+                                            userSelect: "none",
+                                        }}
+                                    >
+                                        {formUserId || "Chọn từ danh sách trên"}
+                                    </div>
                                 </div>
                                 <div className="col-6">
                                     <label className="form-label small fw-semibold text-secondary mb-1">Họ tên</label>
-                                    <input
-                                        type="text"
-                                        className="form-control"
-                                        value={formRecipientName}
-                                        onChange={e => setFormRecipientName(e.target.value)}
-                                        placeholder="Tên người nhận"
-                                        required
-                                    />
+                                    <div
+                                        className="text-truncate"
+                                        title={formRecipientName || "Chọn từ danh sách trên"}
+                                        style={{
+                                            backgroundColor: "#E2E8F0",
+                                            border: "1px solid #CBD5E1",
+                                            color: formRecipientName ? "#475569" : "#94A3B8",
+                                            borderRadius: "9999px",
+                                            padding: "8px 14px",
+                                            fontSize: "0.9rem",
+                                            minHeight: "40px",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            cursor: "not-allowed",
+                                            userSelect: "none",
+                                        }}
+                                    >
+                                        {formRecipientName || "Chọn từ danh sách trên"}
+                                    </div>
                                 </div>
                             </div>
 

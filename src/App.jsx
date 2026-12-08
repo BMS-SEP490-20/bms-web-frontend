@@ -225,13 +225,13 @@ export default function App() {
                   <Route path="/patient/test-history" element={<TestHistoryPage />} />
                 </Route>
 
-                <Route element={<ProtectedRoute allowedRoles={[MANAGER, RECEPTIONIST, DOCTOR, LAB]} />}>
+                <Route element={<ProtectedRoute allowedRoles={[DOCTOR]} />}>
                   <Route path="/patients" element={<CheckInPage />} />
-                  <Route path="/admin/patients" element={<CheckInPage />} />
                 </Route>
 
                 <Route element={<ProtectedRoute allowedRoles={[RECEPTIONIST]} />}>
                   <Route path="/reception/checkin" element={<ReceptionistCheckIn />} />
+                  <Route path="/receptionist/pricing" element={<PricingPage embedded />} />
                   <Route path="/reception/check-in" element={<ReceptionistCheckIn />} />
                   <Route path="/receptionist/check-in" element={<ReceptionistCheckIn />} />
                   <Route path="/reception/create-patient" element={<RegisterWalkInPatientPage />} />
@@ -262,7 +262,7 @@ export default function App() {
                   <Route path="/laboratory/notifications" element={<NotifyTestResultsPage />} />
                 </Route>
 
-                <Route element={<ProtectedRoute allowedRoles={[DOCTOR, MANAGER]} />}>
+                <Route element={<ProtectedRoute allowedRoles={[DOCTOR]} />}>
                   <Route path="/doctor/emr" element={<MedicalRecordPage />} />
                   <Route path="/medical-records" element={<MedicalRecordPage />} />
                   <Route path="/medical-assessments" element={<MedicalAssessmentListPage />} />

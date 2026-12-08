@@ -169,6 +169,9 @@ export default function UserManagementPage() {
   const usersPag = usePagination(filteredUsers, 10);
 
   const handleOpenUserDetail = async (user) => {
+    if ((resolveRoleId(user.roleId) ?? resolveRoleId(user.role)) === ROLES.PATIENT) {
+      return;
+    }
     setSelectedUser(user);
     setShowDetailModal(true);
     setProfileLoading(true);
@@ -360,7 +363,7 @@ export default function UserManagementPage() {
               <div className="bms-kpi-value">{stats.total || safeUsers.length}</div>
               <div className="bms-kpi-sub text-muted">Toàn viện đang quản lý</div>
             </div>
-            <div className="bms-kpi-icon-badge bms-kpi-icon-blue"><LucideUser  size="1em"/></div>
+            <div className="bms-kpi-icon-badge bms-kpi-icon-blue"><LucideUser size="1em" /></div>
           </div>
         </Col>
         <Col xs={12} sm={6} md={3}>
@@ -370,7 +373,7 @@ export default function UserManagementPage() {
               <div className="bms-kpi-value text-success">{stats.active || safeUsers.filter(u => u.isActive).length}</div>
               <div className="bms-kpi-sub text-success">100% xác thực hợp lệ</div>
             </div>
-            <div className="bms-kpi-icon-badge bms-kpi-icon-green"><LucideUnlock  size="1em"/></div>
+            <div className="bms-kpi-icon-badge bms-kpi-icon-green"><LucideUnlock size="1em" /></div>
           </div>
         </Col>
         <Col xs={12} sm={6} md={3}>
@@ -380,7 +383,7 @@ export default function UserManagementPage() {
               <div className="bms-kpi-value text-danger">{stats.inactive || safeUsers.filter(u => !u.isActive).length}</div>
               <div className="bms-kpi-sub text-danger">Chặn truy cập trái phép</div>
             </div>
-            <div className="bms-kpi-icon-badge bms-kpi-icon-rose"><LucideLock  size="1em"/></div>
+            <div className="bms-kpi-icon-badge bms-kpi-icon-rose"><LucideLock size="1em" /></div>
           </div>
         </Col>
         <Col xs={12} sm={6} md={3}>
@@ -390,7 +393,7 @@ export default function UserManagementPage() {
               <div className="bms-kpi-value">{countClinicalStaff(stats.byRole, safeUsers)}</div>
               <div className="bms-kpi-sub text-primary">Nhân lực chuyên môn y tế</div>
             </div>
-            <div className="bms-kpi-icon-badge bms-kpi-icon-purple"><UserCog  size="1em"/></div>
+            <div className="bms-kpi-icon-badge bms-kpi-icon-purple"><UserCog size="1em" /></div>
           </div>
         </Col>
       </Row>
@@ -453,7 +456,7 @@ export default function UserManagementPage() {
             </div>
           ) : filteredUsers.length === 0 ? (
             <div className="text-center py-3 text-muted">
-              <LucideUser className="fs-1 text-secondary opacity-50 mb-3"  size="1em"/>
+              <LucideUser className="fs-1 text-secondary opacity-50 mb-3" size="1em" />
               <div>Không tìm thấy tài khoản nào phù hợp với bộ lọc.</div>
             </div>
           ) : (
@@ -507,18 +510,28 @@ export default function UserManagementPage() {
                       <td className="text-end pe-4">
                         {(() => {
                           const isOwnAccount = currentActorId && String(user.id || '').trim() === currentActorId;
+                          const isPatientAccount = (resolveRoleId(user.roleId) ?? resolveRoleId(user.role)) === ROLES.PATIENT;
                           return (
                             <div className="d-flex justify-content-end gap-1">
-                              <Button
-                                variant="outline-primary"
-                                size="sm"
-                                title="Xem chi tiết & Phân quyền chuyên môn"
-                                onClick={() => handleOpenUserDetail(user)}
-                                className="rounded-pill px-3 py-1 fw-semibold"
-                                style={{ fontSize: '12px' }}
-                              >
-                                Chi tiết
-                              </Button>
+                              {isPatientAccount ? (
+                                <span
+                                  className="bms-pill-badge bms-pill-stat"
+                                  title="Hồ sơ thông tin bệnh nhân được bảo mật — chỉ Bác sĩ được phép mở xem khám"
+                                >
+                                  Hồ sơ bảo mật
+                                </span>
+                              ) : (
+                                <Button
+                                  variant="outline-primary"
+                                  size="sm"
+                                  title="Xem chi tiết & Phân quyền chuyên môn"
+                                  onClick={() => handleOpenUserDetail(user)}
+                                  className="rounded-pill px-3 py-1 fw-semibold"
+                                  style={{ fontSize: '12px' }}
+                                >
+                                  Chi tiết
+                                </Button>
+                              )}
                               <Button
                                 variant={user.isActive ? "outline-warning" : "outline-success"}
                                 size="sm"
@@ -577,7 +590,7 @@ export default function UserManagementPage() {
       <Modal show={showCreateModal} onHide={() => setShowCreateModal(false)} centered size="lg">
         <Modal.Header closeButton className="bg-light">
           <Modal.Title className="fs-5">
-            <Plus className="text-primary me-2"  size="1em"/> Tạo Tài Khoản Nhân Viên / Người Dùng Mới
+            <Plus className="text-primary me-2" size="1em" /> Tạo Tài Khoản Nhân Viên / Người Dùng Mới
           </Modal.Title>
         </Modal.Header>
         <Form onSubmit={handleCreateUser}>
@@ -681,7 +694,7 @@ export default function UserManagementPage() {
           <Modal.Footer className="bg-light">
             <Button variant="outline-secondary" onClick={() => setShowCreateModal(false)}>Hủy Bỏ</Button>
             <Button variant="primary" type="submit" disabled={createLoading} className="fw-semibold">
-              {createLoading ? <Spinner size="sm" animation="border" className="me-2" /> : <LucideSave className="me-1"  size="1em"/>}
+              {createLoading ? <Spinner size="sm" animation="border" className="me-2" /> : <LucideSave className="me-1" size="1em" />}
               Lưu Tài Khoản
             </Button>
           </Modal.Footer>
@@ -691,7 +704,7 @@ export default function UserManagementPage() {
       <Modal show={Boolean(userToToggle)} onHide={() => setUserToToggle(null)} centered>
         <Modal.Header closeButton>
           <Modal.Title className="fs-5">
-            {userToToggle?.isActive ? <LucideLock className="text-warning me-2"  size="1em"/> : <LucideUnlock className="text-success me-2"  size="1em"/>}
+            {userToToggle?.isActive ? <LucideLock className="text-warning me-2" size="1em" /> : <LucideUnlock className="text-success me-2" size="1em" />}
             Xác Nhận Thay Đổi Trạng Thái Tài Khoản
           </Modal.Title>
         </Modal.Header>
@@ -716,7 +729,7 @@ export default function UserManagementPage() {
       <Modal show={Boolean(userToDelete)} onHide={() => setUserToDelete(null)} centered>
         <Modal.Header closeButton className="bg-danger bg-opacity-10 text-danger">
           <Modal.Title className="fs-5">
-            <Trash2 className="me-2"  size="1em"/> Xác Nhận Xóa Tài Khoản
+            <Trash2 className="me-2" size="1em" /> Xác Nhận Xóa Tài Khoản
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>

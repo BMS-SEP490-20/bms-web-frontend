@@ -1,13 +1,23 @@
 /**
  * @file VerifyTestResultsPage.jsx
- * @description Giao diện Thẩm Định Kết Quả Xét Nghiệm & Ký Số Điện Tử (Verify) (UC72 / Verify Test Results / Issue I3-074).
- * Dành riêng cho thẩm quyền Trưởng Khoa / Quản Lý Phòng Xét Nghiệm (Lab Manager).
- * Tuân thủ tiêu chuẩn: ISO 15189, Quyết định 2429/QĐ-BYT, Clean Medical Standard & AGENTS.md.
+ * @description Giao diện Thẩm định kỹ thuật kết quả xét nghiệm (UC110 — Manager).
+ * Hiển thị hàng đợi mẫu chờ thẩm định, bảng chỉ số đo, bảng kiểm kỹ thuật rút gọn
+ * và thao tác xác nhận chuyển Bác sĩ phê duyệt (UC81) hoặc trả về KTV hiệu chỉnh.
  */
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { CheckCircle2, AlertTriangle, TestTube2, RefreshCw, Undo2, FileSignature, Award, ClipboardCheck } from 'lucide-react';
+import {
+    CheckCircle2,
+    AlertTriangle,
+    RefreshCw,
+    Undo2,
+    FileCheck2,
+    Search,
+    ChevronDown,
+    ChevronUp,
+    ShieldCheck
+} from "lucide-react";
 import TablePagination, { usePagination } from "../../../components/ui/TablePagination";
 import {
     fetchVerificationQueue,
@@ -15,12 +25,12 @@ import {
     verifyTestResult,
     returnTestResult
 } from "../api/testResultVerificationApi";
-import { dispatchNotification } from "../api/testResultNotificationApi";
+
+const DEFAULT_COMMENT = "Đã kiểm tra kỹ thuật các chỉ số xét nghiệm, đủ điều kiện chuyển Bác sĩ phê duyệt.";
 
 export default function VerifyTestResultsPage() {
     const { specimenId: routeSpecimenId } = useParams();
     const [searchParams, setSearchParams] = useSearchParams();
-
     const initialSpecimenId = routeSpecimenId || searchParams.get("specimenId") || "";
 
     const currentUser = useMemo(() => {
@@ -33,21 +43,31 @@ export default function VerifyTestResultsPage() {
     }, []);
 
     const [queue, setQueue] = useState([]);
-    const queuePag = usePagination(queue, 8);
+    const [searchTerm, setSearchTerm] = useState("");
     const [queueLoading, setQueueLoading] = useState(true);
     const [selectedSpecimenId, setSelectedSpecimenId] = useState(initialSpecimenId);
     const [verificationData, setVerificationData] = useState(null);
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [alertMessage, setAlertMessage] = useState(null);
-
-    const [verifierComment, setVerifierComment] = useState(
-        "Kết quả xét nghiệm đã được kiểm tra kỹ thuật và chuyển Bác sĩ phụ trách duyệt."
-    );
+    const [verifierComment, setVerifierComment] = useState(DEFAULT_COMMENT);
+    const [showChecklist, setShowChecklist] = useState(true);
 
     const [showReturnModal, setShowReturnModal] = useState(false);
     const [returnReason, setReturnReason] = useState("");
     const [returnError, setReturnError] = useState("");
+
+    const filteredQueue = useMemo(() => {
+        const kw = searchTerm.trim().toLowerCase();
+        if (!kw) return queue;
+        return queue.filter((item) =>
+            [item.specimenId, item.patientName, item.packageName, item.orderId]
+                .filter(Boolean)
+                .some((v) => String(v).toLowerCase().includes(kw))
+        );
+    }, [queue, searchTerm]);
+
+    const queuePag = usePagination(filteredQueue, 8);
 
     const loadQueue = useCallback(async () => {
         setQueueLoading(true);
@@ -77,13 +97,11 @@ export default function VerifyTestResultsPage() {
         try {
             const data = await fetchVerificationDetails(specimenId);
             setVerificationData(data);
-            if (data?.verifierComment) {
-                setVerifierComment(data.verifierComment);
-            }
+            setVerifierComment(data?.verifierComment || DEFAULT_COMMENT);
         } catch (err) {
             console.error("Lỗi khi tải chi tiết thẩm định:", err);
             setVerificationData(null);
-            setAlertMessage({ type: "danger", text: "Không thể tải danh mục kiểm tra thẩm định xét nghiệm." });
+            setAlertMessage({ type: "danger", text: "Không thể tải chi tiết kết quả xét nghiệm." });
         } finally {
             setLoading(false);
         }
@@ -95,10 +113,7 @@ export default function VerifyTestResultsPage() {
             if (!mounted) return;
             setSelectedSpecimenId((prev) => {
                 if (prev) return prev;
-                if (items.length > 0 && items[0]?.specimenId) {
-                    return items[0].specimenId;
-                }
-                return "";
+                return items.length > 0 && items[0]?.specimenId ? items[0].specimenId : "";
             });
         });
         return () => {
@@ -118,14 +133,11 @@ export default function VerifyTestResultsPage() {
     const handleSelectSpecimen = (id) => {
         setAlertMessage(null);
         setSelectedSpecimenId(id);
-        if (id) {
-            setSearchParams({ specimenId: id });
-        } else {
-            setSearchParams({});
-        }
+        setSearchParams(id ? { specimenId: id } : {});
     };
 
     const handleRefreshAll = async () => {
+        setAlertMessage(null);
         const items = await loadQueue();
         if (selectedSpecimenId) {
             await loadVerificationDetails(selectedSpecimenId);
@@ -139,7 +151,7 @@ export default function VerifyTestResultsPage() {
         if (!verifierComment || verifierComment.trim().length < 10) {
             setAlertMessage({
                 type: "warning",
-                text: "Ý kiến nhận xét của Trưởng Khoa phải đạt tối thiểu 10 ký tự trước khi ký thẩm định kỹ thuật."
+                text: "Vui lòng nhập ghi chú thẩm định tối thiểu 10 ký tự."
             });
             return;
         }
@@ -164,7 +176,7 @@ export default function VerifyTestResultsPage() {
                 localStorage.setItem("bms_last_verified_specimen", JSON.stringify(eventPayload));
             }
 
-            setVerificationData(prev => ({
+            setVerificationData((prev) => ({
                 ...(prev || {}),
                 ...(res.data || {}),
                 status: "Verified",
@@ -174,14 +186,14 @@ export default function VerifyTestResultsPage() {
 
             setAlertMessage({
                 type: "success",
-                text: `Thẩm định kỹ thuật thành công cho mẫu ${selectedSpecimenId}. Đã chuyển Bác sĩ — bệnh nhân chưa xem được chỉ số cho đến khi BS ký duyệt.`
+                text: `Đã thẩm định kỹ thuật mẫu ${selectedSpecimenId} và chuyển sang Bác sĩ phê duyệt lâm sàng.`
             });
             await loadQueue();
         } catch (err) {
-            console.error("Lỗi thẩm định ký số:", err);
+            console.error("Lỗi thẩm định kỹ thuật:", err);
             setAlertMessage({
                 type: "danger",
-                text: err.response?.data?.message || "Ký thẩm định kỹ thuật thất bại. Vui lòng kiểm tra lại kết nối và thử lại."
+                text: err.response?.data?.message || "Thẩm định kỹ thuật thất bại. Vui lòng thử lại."
             });
         } finally {
             setSubmitting(false);
@@ -192,7 +204,7 @@ export default function VerifyTestResultsPage() {
         e.preventDefault();
         if (!selectedSpecimenId) return;
         if (!returnReason || returnReason.trim().length < 10) {
-            setReturnError("Vui lòng nêu rõ lý do yêu cầu hiệu chỉnh (tối thiểu 10 ký tự).");
+            setReturnError("Vui lòng nhập lý do trả mẫu tối thiểu 10 ký tự.");
             return;
         }
 
@@ -203,7 +215,7 @@ export default function VerifyTestResultsPage() {
                 returnReason: returnReason.trim()
             });
 
-            setVerificationData(prev => ({
+            setVerificationData((prev) => ({
                 ...(prev || {}),
                 ...(res.data || {}),
                 status: "ReturnedForCorrection",
@@ -213,482 +225,505 @@ export default function VerifyTestResultsPage() {
             setReturnReason("");
             setAlertMessage({
                 type: "info",
-                text: `Mẫu xét nghiệm ${selectedSpecimenId} đã được trả về cho Kỹ thuật viên xét nghiệm để kiểm tra và chạy lại.`
+                text: `Đã trả mẫu ${selectedSpecimenId} về Kỹ thuật viên để kiểm tra và hiệu chỉnh.`
             });
             await loadQueue();
         } catch (err) {
             console.error("Lỗi khi trả mẫu:", err);
-            setReturnError(err.response?.data?.message || "Thao tác trả mẫu thất bại. Vui lòng thử lại.");
+            setReturnError(err.response?.data?.message || "Không thể trả mẫu về KTV. Vui lòng thử lại.");
         } finally {
             setSubmitting(false);
         }
     };
 
-    const renderStatusBadge = (status, statusType) => {
-        const s = (status || "").toLowerCase();
-        if (s === "flag" || statusType === "warn" || s === "cảnh báo") {
-            return (
-                <span className="badge bg-warning text-dark px-2 py-1 rounded-pill fw-semibold">
-                    <span className="me-1">●</span> Cảnh Báo (Flag)
-                </span>
-            );
+    const isVerified = ["verified", "approved"].includes(String(verificationData?.status || "").toLowerCase());
+    const isReturned = ["returnedforcorrection", "rerun"].includes(String(verificationData?.status || "").toLowerCase());
+
+    const checklistItems = useMemo(
+        () => (Array.isArray(verificationData?.checklist) ? verificationData.checklist : []),
+        [verificationData]
+    );
+
+    const resultItems = useMemo(
+        () => (Array.isArray(verificationData?.testResultItems) ? verificationData.testResultItems : []),
+        [verificationData]
+    );
+
+    const renderPriorityPill = (item) => {
+        if (item.priority === "Urgent") {
+            return <span className="badge bg-danger rounded-pill">Nguy kịch</span>;
         }
-        if (s === "ok" || s === "đạt") {
-            return (
-                <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill fw-semibold">
-                    <span className="me-1">●</span> Đạt Chuẩn (OK)
-                </span>
-            );
+        if (item.flagCount > 0 || item.priority === "High") {
+            return <span className="badge bg-warning text-dark rounded-pill">Bất thường</span>;
         }
-        if (s === "confirmed" || s === "đã xác nhận") {
-            return (
-                <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 rounded-pill fw-semibold">
-                    <span className="me-1">●</span> Đã Xác Nhận
-                </span>
-            );
-        }
-        return (
-            <span className="badge bg-secondary-subtle text-secondary px-2 py-1 rounded-pill fw-semibold">
-                <span className="me-1">●</span> {status || "Bình thường"}
-            </span>
-        );
+        return <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill">Bình thường</span>;
     };
 
-    const renderResultFlagBadge = (flag) => {
+    const renderResultFlag = (flag) => {
         const f = String(flag || "Normal").toLowerCase();
         if (f === "critical" || f === "panic") {
-            return <span className="badge bg-danger px-2 py-1 fw-bold">NGUY HIỂM (CRITICAL)</span>;
+            return <span className="badge bg-danger px-2 py-1">Nguy kịch</span>;
         }
         if (f === "high") {
-            return <span className="badge bg-warning text-dark px-2 py-1 fw-bold">&uarr; CAO (HIGH)</span>;
+            return <span className="badge bg-warning text-dark px-2 py-1">&uarr; Cao</span>;
         }
         if (f === "low") {
-            return <span className="badge bg-info text-dark px-2 py-1 fw-bold">&darr; THẤP (LOW)</span>;
+            return <span className="badge bg-info text-dark px-2 py-1">&darr; Thấp</span>;
         }
         return <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">Bình thường</span>;
     };
 
-    const isVerified = verificationData?.status === "Verified" || verificationData?.status === "verified" || verificationData?.status === "Approved";
-    const isReturned = verificationData?.status === "ReturnedForCorrection" || verificationData?.status === "Rerun";
-
-    const checklistItems = useMemo(() => {
-        if (!verificationData || !Array.isArray(verificationData.checklist)) {
-            return [];
+    const renderWorkflowStatus = () => {
+        if (isVerified) {
+            return (
+                <span className="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill">
+                    <CheckCircle2 size={14} className="me-1" /> Đã thẩm định kỹ thuật
+                </span>
+            );
         }
-        return verificationData.checklist;
-    }, [verificationData]);
-
-    const resultItems = useMemo(() => {
-        if (!verificationData || !Array.isArray(verificationData.testResultItems)) {
-            return [];
+        if (isReturned) {
+            return (
+                <span className="badge bg-warning-subtle text-dark border border-warning px-3 py-2 rounded-pill">
+                    <Undo2 size={14} className="me-1" /> Đã trả KTV hiệu chỉnh
+                </span>
+            );
         }
-        return verificationData.testResultItems;
-    }, [verificationData]);
-
-    const selectableOptions = useMemo(() => {
-        const list = Array.isArray(queue) ? [...queue] : [];
-        if (selectedSpecimenId && !list.some((q) => q?.specimenId === selectedSpecimenId)) {
-            list.unshift({
-                specimenId: selectedSpecimenId,
-                packageName: verificationData?.packageName || "Đang xem",
-                patientName: verificationData?.patientName || "",
-                status: verificationData?.status || ""
-            });
-        }
-        return list;
-    }, [queue, selectedSpecimenId, verificationData]);
+        return (
+            <span className="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill">
+                <FileCheck2 size={14} className="me-1" /> Chờ thẩm định
+            </span>
+        );
+    };
 
     return (
-        <div className="container-fluid py-2 px-md-5" style={{ maxWidth: 1400 }}>
-
-            <header className="bms-page-header">
+        <div className="container-fluid py-2 px-md-4" style={{ maxWidth: 1380 }}>
+            <header className="bms-page-header mb-3">
                 <div className="bms-page-header-content">
-                    <h1 className="bms-page-title">Thẩm định kết quả</h1>
+                    <h1 className="bms-page-title mb-1">Thẩm định kỹ thuật kết quả</h1>
+                    <p className="text-muted small mb-0">
+                        Kiểm tra chỉ số xét nghiệm từ KTV và chuyển Bác sĩ phê duyệt lâm sàng.
+                    </p>
                 </div>
-                <div className="bms-page-actions">
-                    <div className="d-inline-flex align-items-center gap-2 bg-white p-2 rounded-4 border shadow-sm" style={{ borderColor: 'rgba(15, 23, 42, 0.05)' }}>
-                        <label className="text-muted small fw-semibold mb-0">
-                            Chọn mẫu chờ duyệt ({queue.length}):
-                        </label>
-                        <select
-                            className="form-select form-select-sm border-0 bg-light rounded-pill"
-                            style={{ width: "auto", minWidth: 280 }}
-                            value={selectedSpecimenId}
-                            onChange={(e) => handleSelectSpecimen(e.target.value)}
-                            disabled={selectableOptions.length === 0}
-                        >
-                            {selectableOptions.length === 0 ? (
-                                <option value="">-- Không có mẫu nào đang chờ duyệt --</option>
-                            ) : (
-                                selectableOptions.map((q) => (
-                                    <option key={q.specimenId} value={q.specimenId}>
-                                        {q.specimenId} — {q.packageName || "Xét nghiệm"} ({q.patientName || "Bệnh nhân"})
-                                    </option>
-                                ))
-                            )}
-                        </select>
-                        <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary"
-                            style={{ borderRadius: '9999px' }}
-                            title="Tải lại danh sách chờ duyệt"
-                            onClick={handleRefreshAll}
-                        >
-                            <RefreshCw  size="1em"/>
-                        </button>
-                    </div>
+                <div className="bms-page-actions d-flex align-items-center gap-2">
+                    <span className="badge bg-light text-dark border px-3 py-2 rounded-pill fw-semibold">
+                        Chờ thẩm định: <strong className="text-primary">{queue.length}</strong>
+                    </span>
+                    <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1"
+                        onClick={handleRefreshAll}
+                        disabled={queueLoading}
+                    >
+                        <RefreshCw size={14} /> Làm mới
+                    </button>
                 </div>
             </header>
 
-            {queue.length > 0 && (
-                <div className="card border-0 shadow-sm mb-4 rounded-4 bg-white">
-                    <div className="card-body p-3">
-                        <div className="d-flex justify-content-between align-items-center mb-2">
-                            <span className="fw-bold text-dark small d-flex align-items-center gap-2">
-                                <ClipboardCheck className="text-primary"  size="1em"/>
-                                Hàng đợi kết quả KTV gửi lên chờ Trưởng Khoa thẩm định ({queue.length} mẫu)
-                            </span>
-                            <span className="text-muted small">Nhấp vào một mẫu để xem chỉ số đo và ký duyệt</span>
-                        </div>
-                        <div className="d-flex flex-wrap gap-2">
-                            {queuePag.paginatedItems.map((item) => {
-                                const isActive = item.specimenId === selectedSpecimenId;
-                                return (
-                                    <button
-                                        key={item.specimenId}
-                                        type="button"
-                                        onClick={() => handleSelectSpecimen(item.specimenId)}
-                                        className={`btn btn-sm text-start rounded-3 px-3 py-2 border ${
-                                            isActive
-                                                ? "btn-primary text-white border-primary shadow-sm"
-                                                : "btn-light text-dark border-secondary-subtle"
-                                        }`}
-                                    >
-                                        <div className="d-flex align-items-center gap-2">
-                                            <TestTube2 className={isActive ? "text-white" : "text-primary"}  size="1em"/>
-                                            <span className="font-monospace fw-bold">{item.specimenId}</span>
-                                            {item.priority === "Urgent" && (
-                                                <span className="badge bg-danger">PANIC</span>
-                                            )}
-                                            {item.flagCount > 0 && item.priority !== "Urgent" && (
-                                                <span className="badge bg-warning text-dark">{item.flagCount} cảnh báo</span>
-                                            )}
-                                        </div>
-                                        <div className={`small mt-1 ${isActive ? "text-white-50" : "text-muted"}`}>
-                                            {item.patientName || "Bệnh nhân"} · {item.packageName || "Xét nghiệm"}
-                                        </div>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
-                    <TablePagination
-                        page={queuePag.page}
-                        totalPages={queuePag.totalPages}
-                        totalItems={queuePag.totalItems}
-                        pageSize={queuePag.pageSize}
-                        onPageChange={queuePag.setPage}
-                        onPageSizeChange={queuePag.setPageSize}
-                        pageSizeOptions={[8, 16, 32]}
-                        itemLabel="mẫu chờ thẩm định"
-                        compact
-                    />
-                </div>
-            )}
-
             {alertMessage && (
-                <div className={`alert alert-${alertMessage.type} alert-dismissible fade show d-flex align-items-center gap-2 mb-4 shadow-sm rounded-3`} role="alert">
-                    {alertMessage.type === "success" ? <CheckCircle2 className="fs-5 flex-shrink-0"  size="1em"/> : <AlertTriangle className="fs-5 flex-shrink-0"  size="1em"/>}
-                    <div>{alertMessage.text}</div>
-                    <button type="button" className="btn-close" onClick={() => setAlertMessage(null)}></button>
+                <div
+                    className={`alert alert-${alertMessage.type} alert-dismissible fade show d-flex align-items-center gap-2 mb-3 rounded-3 py-2`}
+                    role="alert"
+                >
+                    {alertMessage.type === "success" ? (
+                        <CheckCircle2 size={18} className="flex-shrink-0" />
+                    ) : (
+                        <AlertTriangle size={18} className="flex-shrink-0" />
+                    )}
+                    <div className="small">{alertMessage.text}</div>
+                    <button type="button" className="btn-close" onClick={() => setAlertMessage(null)} />
                 </div>
             )}
 
-            {!queueLoading && !selectedSpecimenId && (
-                <div className="card border-0 shadow-sm rounded-4 bg-white text-center py-5 px-3">
-                    <CheckCircle2 className="fs-1 text-success opacity-75 mx-auto mb-3"  size="1em"/>
-                    <h5 className="fw-bold text-dark">Hiện chưa có kết quả xét nghiệm nào đang chờ duyệt</h5>
-                    <p className="text-muted small mb-3">
-                        Khi Kỹ thuật viên nhập và gửi kết quả xét nghiệm (trạng thái <code>waiting_review</code>), mẫu sẽ tự động xuất hiện tại đây để Trưởng Khoa thẩm định kỹ thuật và chuyển Bác sĩ.
-                    </p>
-                    <div>
-                        <button type="button" className="btn btn-outline-primary btn-sm rounded-pill px-3" onClick={handleRefreshAll}>
-                            <RefreshCw className="me-1"  size="1em"/> Làm mới hàng đợi
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {selectedSpecimenId && (
-                <>
-
-                    <div className="card shadow-sm border-0 mb-4 rounded-4" style={{ backgroundColor: '#EEF2F6' }}>
+            <div className="row g-3 align-items-start">
+                <div className="col-lg-4 col-xl-3">
+                    <div className="card border-0 shadow-sm rounded-4 bg-white">
                         <div className="card-body p-3">
-                            <div className="row g-3 align-items-center">
-                                <div className="col-md-3 border-end" style={{ borderColor: 'rgba(15, 23, 42, 0.05)' }}>
-                                    <span className="text-muted small d-block">Mã Barcode Mẫu (Specimen ID)</span>
-                                    <span className="fw-bold font-monospace fs-6" style={{ color: '#1E60E6' }}>
-                                        {verificationData?.specimenId || selectedSpecimenId}
-                                    </span>
-                                    {verificationData?.testResultId && (
-                                        <span className="text-muted small d-block font-monospace">Phiếu KQ: {verificationData.testResultId}</span>
-                                    )}
-                                </div>
-                                <div className="col-md-3 border-end">
-                                    <span className="text-muted small d-block">Phiếu chỉ định &amp; Gói xét nghiệm</span>
-                                    <span className="fw-semibold text-dark">
-                                        {verificationData?.orderId || "—"} · {verificationData?.packageName || "Xét nghiệm lâm sàng"}
-                                    </span>
-                                </div>
-                                <div className="col-md-3 border-end">
-                                    <span className="text-muted small d-block">Bệnh nhân</span>
-                                    <span className="fw-semibold text-dark">{verificationData?.patientName || "—"}</span>
-                                    {verificationData?.patientId && (
-                                        <span className="text-muted small ms-1">({verificationData.patientId})</span>
-                                    )}
-                                </div>
-                                <div className="col-md-3">
-                                    <span className="text-muted small d-block">Trạng thái phê duyệt</span>
-                                    {isVerified ? (
-                                        <span className="badge bg-success px-3 py-2 fs-6">
-                                            <CheckCircle2 className="me-1"  size="1em"/> Đã Thẩm Định Kỹ Thuật
-                                        </span>
-                                    ) : isReturned ? (
-                                        <span className="badge bg-warning text-dark px-3 py-2 fs-6">
-                                            <AlertTriangle className="me-1"  size="1em"/> Yêu Cầu KTV Hiệu Chỉnh
-                                        </span>
-                                    ) : (
-                                        <span className="badge bg-info text-dark px-3 py-2 fs-6">
-                                            <FileSignature className="me-1"  size="1em"/> Chờ thẩm định kỹ thuật (tùy chọn)
-                                        </span>
-                                    )}
-                                </div>
+                            <div className="d-flex align-items-center justify-content-between mb-2">
+                                <h2 className="h6 fw-bold mb-0 text-dark">Hàng đợi mẫu</h2>
+                                <span className="text-muted small">{filteredQueue.length} mẫu</span>
                             </div>
-                        </div>
-                    </div>
 
-                    {resultItems.length > 0 && (
-                        <div className="bms-table-standalone-section mb-4">
-                            <div className="bms-table-standalone-header">
-                                <h2 className="bms-table-standalone-title">
-                                    Kết quả đo thực tế KTV đã gửi ({resultItems.length} chỉ số)
-                                </h2>
-                                {verificationData?.deviceId && (
-                                    <span className="small text-muted">Thiết bị: {verificationData.deviceId}</span>
-                                )}
+                            <div className="input-group input-group-sm mb-3">
+                                <span className="input-group-text bg-light border-end-0 text-muted">
+                                    <Search size={14} />
+                                </span>
+                                <input
+                                    type="search"
+                                    className="form-control bg-light border-start-0"
+                                    placeholder="Tìm mã mẫu, bệnh nhân..."
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                />
                             </div>
-                            <div className="bms-table-standalone-body">
+
+                            {queueLoading ? (
+                                <div className="text-center py-4 text-muted small">
+                                    <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />
+                                    Đang tải hàng đợi...
+                                </div>
+                            ) : filteredQueue.length === 0 ? (
+                                <div className="text-center py-4 text-muted small">
+                                    <CheckCircle2 size={28} className="text-success opacity-75 mb-2" />
+                                    <div>Không có mẫu chờ thẩm định.</div>
+                                </div>
+                            ) : (
+                                <div className="d-flex flex-column gap-2">
+                                    {queuePag.paginatedItems.map((item) => {
+                                        const isActive = item.specimenId === selectedSpecimenId;
+                                        return (
+                                            <button
+                                                key={item.specimenId}
+                                                type="button"
+                                                onClick={() => handleSelectSpecimen(item.specimenId)}
+                                                className={`btn text-start p-2 px-3 rounded-3 border ${
+                                                    isActive
+                                                        ? "bg-primary-subtle border-primary text-dark shadow-sm"
+                                                        : "bg-white border-light-subtle text-dark"
+                                                }`}
+                                            >
+                                                <div className="d-flex align-items-center justify-content-between gap-2">
+                                                    <span className="font-monospace fw-bold small text-primary">
+                                                        {item.specimenId}
+                                                    </span>
+                                                    {renderPriorityPill(item)}
+                                                </div>
+                                                <div className="fw-semibold small mt-1 text-truncate">
+                                                    {item.patientName || "Bệnh nhân"}
+                                                </div>
+                                                <div className="text-muted text-truncate" style={{ fontSize: "12px" }}>
+                                                    {item.packageName || "Xét nghiệm lâm sàng"}
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+
+                        {filteredQueue.length > 8 && (
+                            <TablePagination
+                                page={queuePag.page}
+                                totalPages={queuePag.totalPages}
+                                totalItems={queuePag.totalItems}
+                                pageSize={queuePag.pageSize}
+                                onPageChange={queuePag.setPage}
+                                onPageSizeChange={queuePag.setPageSize}
+                                pageSizeOptions={[8, 16]}
+                                itemLabel="mẫu"
+                                compact
+                            />
+                        )}
+                    </div>
+                </div>
+
+                <div className="col-lg-8 col-xl-9">
+                    {!selectedSpecimenId ? (
+                        <div className="card border-0 shadow-sm rounded-4 bg-white text-center py-5 px-4">
+                            <CheckCircle2 size={36} className="text-success opacity-75 mx-auto mb-2" />
+                            <h5 className="fw-bold text-dark mb-1">Chưa chọn mẫu xét nghiệm</h5>
+                            <p className="text-muted small mb-0">
+                                Chọn một mẫu ở danh sách bên trái để xem chỉ số đo và thực hiện thẩm định kỹ thuật.
+                            </p>
+                        </div>
+                    ) : loading ? (
+                        <div className="card border-0 shadow-sm rounded-4 bg-white text-center py-5">
+                            <div className="spinner-border text-primary mx-auto mb-2" role="status" />
+                            <div className="text-muted small">Đang tải chi tiết mẫu {selectedSpecimenId}...</div>
+                        </div>
+                    ) : (
+                        <div className="d-flex flex-column gap-3">
+                            {verificationData?.isPanic && (
+                                <div className="alert alert-danger d-flex align-items-center gap-2 mb-0 rounded-3 py-2 border-danger">
+                                    <AlertTriangle size={18} className="flex-shrink-0" />
+                                    <div className="small">
+                                        <strong>Cảnh báo giá trị nguy kịch (Panic Value):</strong> Mẫu có chỉ số vượt ngưỡng nguy hiểm, cần kiểm tra kỹ trước khi chuyển Bác sĩ.
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="card border-0 shadow-sm rounded-4 bg-white">
+                                <div className="card-body p-3">
+                                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-2 border-bottom">
+                                        <div>
+                                            <span className="font-monospace fw-bold fs-5 text-primary me-2">
+                                                {verificationData?.specimenId || selectedSpecimenId}
+                                            </span>
+                                            <span className="text-muted small">
+                                                · Đơn: <strong>{verificationData?.orderId || "—"}</strong>
+                                            </span>
+                                        </div>
+                                        {renderWorkflowStatus()}
+                                    </div>
+
+                                    <div className="row g-2 small">
+                                        <div className="col-sm-4">
+                                            <span className="text-muted d-block">Bệnh nhân</span>
+                                            <strong className="text-dark">
+                                                {verificationData?.patientName || "—"}
+                                            </strong>
+                                            {verificationData?.patientId && (
+                                                <span className="text-muted ms-1">({verificationData.patientId})</span>
+                                            )}
+                                        </div>
+                                        <div className="col-sm-5">
+                                            <span className="text-muted d-block">Gói xét nghiệm</span>
+                                            <strong className="text-dark">
+                                                {verificationData?.packageName || "Xét nghiệm lâm sàng"}
+                                            </strong>
+                                        </div>
+                                        <div className="col-sm-3">
+                                            <span className="text-muted d-block">Thiết bị</span>
+                                            <strong className="text-dark font-monospace">
+                                                {verificationData?.deviceId || "—"}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
+                                <div className="px-3 py-2 border-bottom bg-light d-flex align-items-center justify-content-between">
+                                    <h2 className="h6 fw-bold mb-0 text-dark">
+                                        Chỉ số xét nghiệm ({resultItems.length})
+                                    </h2>
+                                    {verificationData?.enteredAt && (
+                                        <span className="text-muted small">
+                                            Gửi lúc: {new Date(verificationData.enteredAt).toLocaleString("vi-VN")}
+                                        </span>
+                                    )}
+                                </div>
                                 <div className="table-responsive">
-                                    <table className="table table-hover align-middle mb-0">
+                                    <table className="table table-hover align-middle mb-0 small">
                                         <thead className="table-light">
                                             <tr>
-                                                <th className="ps-4">Chỉ số xét nghiệm</th>
-                                                <th className="text-end">Giá trị đo</th>
+                                                <th className="ps-3">Chỉ số</th>
+                                                <th className="text-end">Kết quả</th>
                                                 <th>Đơn vị</th>
                                                 <th>Khoảng tham chiếu</th>
-                                                <th className="text-end pe-4">Đánh giá cờ</th>
+                                                <th className="text-end pe-3">Đánh giá</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {resultItems.map((item, idx) => (
-                                                <tr
-                                                    key={`${item.criterionCode}-${idx}`}
-                                                    className={
-                                                        String(item.flag).toLowerCase() === "critical"
-                                                            ? "table-danger"
-                                                            : String(item.flag).toLowerCase() !== "normal"
-                                                                ? "table-warning bg-opacity-25"
-                                                                : undefined
-                                                    }
-                                                >
-                                                    <td className="ps-4">
-                                                        <strong className="text-dark">{item.criterionName || item.criterionCode}</strong>
-                                                        <span className="badge bg-light text-secondary border font-monospace ms-2">
-                                                            {item.criterionCode}
-                                                        </span>
+                                            {resultItems.length === 0 ? (
+                                                <tr>
+                                                    <td colSpan={5} className="text-center py-4 text-muted">
+                                                        Chưa có dữ liệu chỉ số đo cho mẫu này.
                                                     </td>
-                                                    <td className="text-end fw-bold font-monospace">{item.measuredValue}</td>
-                                                    <td className="text-secondary small">{item.unit || "—"}</td>
-                                                    <td className="text-muted small font-monospace">{item.referenceInterval || "—"}</td>
-                                                    <td className="text-end pe-4">{renderResultFlagBadge(item.flag)}</td>
                                                 </tr>
-                                            ))}
+                                            ) : (
+                                                resultItems.map((item, idx) => {
+                                                    const fl = String(item.flag || "Normal").toLowerCase();
+                                                    const rowClass =
+                                                        fl === "critical" || fl === "panic"
+                                                            ? "table-danger"
+                                                            : fl !== "normal"
+                                                                ? "table-warning bg-opacity-25"
+                                                                : "";
+                                                    return (
+                                                        <tr key={`${item.criterionCode}-${idx}`} className={rowClass}>
+                                                            <td className="ps-3">
+                                                                <div className="fw-semibold text-dark">
+                                                                    {item.criterionName || item.criterionCode}
+                                                                    <span className="text-muted font-monospace ms-2" style={{ fontSize: "11.5px" }}>
+                                                                        {item.criterionCode}
+                                                                    </span>
+                                                                </div>
+                                                                {item.notes && (
+                                                                    <div className="text-muted" style={{ fontSize: "12px" }}>
+                                                                        {item.notes}
+                                                                    </div>
+                                                                )}
+                                                            </td>
+                                                            <td className="text-end fw-bold font-monospace fs-6">
+                                                                {item.measuredValue}
+                                                            </td>
+                                                            <td className="text-secondary">{item.unit || "—"}</td>
+                                                            <td className="text-muted font-monospace">
+                                                                {item.referenceInterval || "—"}
+                                                            </td>
+                                                            <td className="text-end pe-3">
+                                                                {renderResultFlag(item.flag)}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })
+                                            )}
                                         </tbody>
                                     </table>
+                                </div>
+                            </div>
+
+                            {checklistItems.length > 0 && (
+                                <div className="card border-0 shadow-sm rounded-4 bg-white">
+                                    <button
+                                        type="button"
+                                        className="btn btn-link text-decoration-none text-dark w-100 d-flex align-items-center justify-content-between px-3 py-2"
+                                        onClick={() => setShowChecklist((v) => !v)}
+                                    >
+                                        <span className="fw-bold small d-inline-flex align-items-center gap-2">
+                                            <ShieldCheck size={16} className="text-primary" />
+                                            Kiểm tra kỹ thuật ({checklistItems.length} hạng mục)
+                                            {verificationData?.flagCount > 0 && (
+                                                <span className="badge bg-warning text-dark rounded-pill">
+                                                    {verificationData.flagCount} lưu ý
+                                                </span>
+                                            )}
+                                        </span>
+                                        {showChecklist ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                                    </button>
+
+                                    {showChecklist && (
+                                        <div className="px-3 pb-3 pt-1 border-top">
+                                            <div className="row g-2 mt-1">
+                                                {checklistItems.map((item, idx) => {
+                                                    const isWarn =
+                                                        String(item.status || "").toLowerCase() === "flag" ||
+                                                        item.statusType === "warn";
+                                                    return (
+                                                        <div key={idx} className="col-md-6">
+                                                            <div
+                                                                className={`p-2 rounded-3 border h-100 small ${
+                                                                    isWarn
+                                                                        ? "bg-warning-subtle border-warning"
+                                                                        : "bg-light border-light-subtle"
+                                                                }`}
+                                                            >
+                                                                <div className="d-flex align-items-center gap-1 fw-semibold text-dark">
+                                                                    {isWarn ? (
+                                                                        <AlertTriangle size={14} className="text-warning flex-shrink-0" />
+                                                                    ) : (
+                                                                        <CheckCircle2 size={14} className="text-success flex-shrink-0" />
+                                                                    )}
+                                                                    <span>{item.checkName}</span>
+                                                                </div>
+                                                                <div className="text-muted mt-1" style={{ fontSize: "12px" }}>
+                                                                    {item.details}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            <div className="card border-0 shadow-sm rounded-4 bg-white">
+                                <div className="card-body p-3">
+                                    {isVerified ? (
+                                        <div className="d-flex align-items-center gap-2 text-success small">
+                                            <CheckCircle2 size={20} className="flex-shrink-0" />
+                                            <div>
+                                                <strong>Đã hoàn tất thẩm định kỹ thuật</strong> — Người thực hiện:{" "}
+                                                <strong>{verificationData?.verifiedBy || currentUser?.fullName || "Trưởng Khoa"}</strong>
+                                                {verificationData?.verifiedAt && (
+                                                    <> · {new Date(verificationData.verifiedAt).toLocaleString("vi-VN")}</>
+                                                )}
+                                                . Kết quả đã chuyển sang Bác sĩ phê duyệt lâm sàng (UC81).
+                                            </div>
+                                        </div>
+                                    ) : isReturned ? (
+                                        <div className="d-flex align-items-center gap-2 text-dark small">
+                                            <Undo2 size={18} className="text-warning flex-shrink-0" />
+                                            <div>
+                                                <strong>Đã trả về KTV hiệu chỉnh:</strong> {verificationData?.returnedReason || "—"}
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <label className="form-label fw-semibold small text-dark d-flex justify-content-between mb-1">
+                                                <span>Ghi chú thẩm định kỹ thuật</span>
+                                                <span className="text-muted fw-normal">
+                                                    {verifierComment.trim().length}/10 ký tự tối thiểu
+                                                </span>
+                                            </label>
+                                            <textarea
+                                                className="form-control form-control-sm mb-3"
+                                                rows="2"
+                                                placeholder="Nhập nhận xét kỹ thuật trước khi chuyển Bác sĩ duyệt..."
+                                                value={verifierComment}
+                                                onChange={(e) => setVerifierComment(e.target.value)}
+                                                disabled={submitting}
+                                            />
+                                            <div className="d-flex flex-wrap justify-content-end gap-2">
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 d-inline-flex align-items-center gap-1"
+                                                    onClick={() => {
+                                                        setReturnReason("");
+                                                        setReturnError("");
+                                                        setShowReturnModal(true);
+                                                    }}
+                                                    disabled={submitting}
+                                                >
+                                                    <Undo2 size={15} /> Trả về KTV
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-sm btn-primary rounded-pill px-4 fw-semibold d-inline-flex align-items-center gap-1"
+                                                    onClick={handleVerify}
+                                                    disabled={submitting}
+                                                >
+                                                    <FileCheck2 size={15} />
+                                                    {submitting ? "Đang xử lý..." : "Xác nhận & Chuyển Bác sĩ"}
+                                                </button>
+                                            </div>
+                                        </>
+                                    )}
                                 </div>
                             </div>
                         </div>
                     )}
-
-                    <div className="bms-table-standalone-section mb-3">
-                        <div className="bms-table-standalone-header">
-                            <h2 className="bms-table-standalone-title">
-                                Bảng kiểm — {verificationData?.specimenId || selectedSpecimenId}
-                            </h2>
-                            {verificationData?.flagCount > 0 && (
-                                <span className="small text-warning">
-                                    {verificationData.flagCount} chỉ số cần xem
-                                </span>
-                            )}
-                        </div>
-                        <div className="bms-table-standalone-body">
-                            {loading ? (
-                                <div className="text-center py-3 text-muted">
-                                    <div className="spinner-border text-primary mb-2" role="status"></div>
-                                    <div>Đang nạp bảng kiểm thẩm định kết quả...</div>
-                                </div>
-                            ) : (
-                                <div className="table-responsive">
-                                    <table className="table table-hover align-middle mb-0">
-                                        <thead className="table-light">
-                                            <tr>
-                                                <th style={{ width: "32%" }} className="ps-4">Hạng mục thẩm định kỹ thuật</th>
-                                                <th style={{ width: "18%" }}>Đánh giá</th>
-                                                <th className="pe-4">Chi tiết kiểm chuẩn &amp; Ghi chú lâm sàng</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {checklistItems.length > 0 ? (
-                                                checklistItems.map((item, idx) => (
-                                                    <tr key={idx} className={item.status === "Flag" ? "table-warning bg-opacity-25" : ""}>
-                                                        <td className="ps-4 fw-medium text-dark">{item.checkName}</td>
-                                                        <td>{renderStatusBadge(item.status, item.statusType)}</td>
-                                                        <td className="pe-4 text-muted small">{item.details}</td>
-                                                    </tr>
-                                                ))
-                                            ) : (
-                                                <tr>
-                                                    <td colSpan={3} className="text-center py-2 text-muted">
-                                                        Tất cả các tiêu chí tiền phân tích và phân tích trên máy đạt chuẩn kiểm định.
-                                                    </td>
-                                                </tr>
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="bms-page-header" style={{ alignItems: 'stretch' }}>
-                        <div className="w-100">
-                            {isVerified && (
-                                <div className="alert alert-success d-flex align-items-center gap-3 mb-4 shadow-sm">
-                                    <Award className="fs-1 text-success flex-shrink-0"  size="1em"/>
-                                    <div>
-                                        <h6 className="fw-bold mb-1">ĐÃ HOÀN TẤT THẨM ĐỊNH KỸ THUẬT</h6>
-                                        <div className="small text-muted">
-                                            Người thẩm định: <strong>{verificationData?.verifiedBy || currentUser?.fullName || "Trưởng Khoa Xét Nghiệm"}</strong> ·{" "}
-                                            Thời gian: <strong>{verificationData?.verifiedAt ? new Date(verificationData.verifiedAt).toLocaleString("vi-VN") : new Date().toLocaleString("vi-VN")}</strong>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-
-                            <div className="row g-4 align-items-end">
-                                <div className="col-lg-8">
-                                    <label className="form-label fw-bold text-dark d-flex align-items-center justify-content-between">
-                                        <span>Ý kiến kết luận &amp; Ghi chú thẩm định của Trưởng Khoa</span>
-                                        <span className="text-muted small fw-normal">Tối thiểu 10 ký tự · Lưu vết kiểm toán y tế (Audit Log)</span>
-                                    </label>
-                                    <textarea
-                                        className="form-control"
-                                        rows="3"
-                                        placeholder="Nhập kết luận chuyên môn, xác nhận tính hợp lệ của mẫu, kiểm tra quy tắc Westgard hoặc ghi chú cho Bác sĩ điều trị..."
-                                        value={verifierComment}
-                                        onChange={(e) => setVerifierComment(e.target.value)}
-                                        disabled={submitting || isVerified || isReturned}
-                                    ></textarea>
-                                    <small className="text-muted mt-1 d-block">
-                                        Ghi nhận tính toàn vẹn của kết quả phân tích, xác nhận xu hướng Levey-Jennings QC hoặc ghi chú Delta check so với lần xét nghiệm trước.
-                                    </small>
-                                </div>
-
-                                <div className="col-lg-4 d-flex flex-column gap-2 justify-content-end">
-                                    <button
-                                        type="button"
-                                        className="btn btn-lg d-flex align-items-center justify-content-center gap-2 shadow-sm fw-semibold text-white"
-                                        style={{ backgroundColor: '#1E60E6', borderColor: '#1E60E6', borderRadius: '9999px' }}
-                                        onClick={handleVerify}
-                                        disabled={submitting || isVerified || isReturned}
-                                    >
-                                        <FileSignature  size="1em"/>
-                                        {isVerified ? "Đã chuyển Bác sĩ thẩm định" : isReturned ? "Đã trả về KTV" : "Ký kỹ thuật & Chuyển Bác sĩ"}
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-warning text-dark d-flex align-items-center justify-content-center gap-2"
-                                        style={{ borderRadius: '9999px' }}
-                                        onClick={() => {
-                                            setReturnReason("");
-                                            setReturnError("");
-                                            setShowReturnModal(true);
-                                        }}
-                                        disabled={submitting || isVerified || isReturned}
-                                    >
-                                        <Undo2 className="text-warning"  size="1em"/>
-                                        Trả về KTV yêu cầu chạy lại / hiệu chỉnh
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </>
-            )}
+                </div>
+            </div>
 
             {showReturnModal && (
-                <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
+                <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(15, 23, 42, 0.45)" }}>
                     <div className="modal-dialog modal-dialog-centered">
-                        <div className="modal-content shadow border-0">
-                            <div className="modal-header bg-warning bg-opacity-25 border-bottom">
-                                <h5 className="modal-title fw-bold text-dark d-flex align-items-center gap-2">
-                                    <AlertTriangle className="text-warning"  size="1em"/>
-                                    Yêu Cầu Hiệu Chỉnh / Chạy Lại Mẫu Xét Nghiệm
+                        <div className="modal-content shadow border-0 rounded-4">
+                            <div className="modal-header border-bottom">
+                                <h5 className="modal-title h6 fw-bold text-dark d-flex align-items-center gap-2">
+                                    <AlertTriangle size={18} className="text-warning" />
+                                    Trả mẫu về Kỹ thuật viên
                                 </h5>
-                                <button type="button" className="btn-close" onClick={() => setShowReturnModal(false)}></button>
+                                <button type="button" className="btn-close" onClick={() => setShowReturnModal(false)} />
                             </div>
                             <form onSubmit={handleReturnSubmit}>
-                                <div className="modal-body p-2">
-                                    <p className="text-muted small mb-3">
-                                        Mẫu bệnh phẩm <strong>{selectedSpecimenId}</strong> sẽ được chuyển về hàng đợi của Kỹ thuật viên xét nghiệm. Vui lòng ghi rõ hướng dẫn hiệu chuẩn hoặc đo lường lại.
+                                <div className="modal-body">
+                                    <p className="text-muted small mb-2">
+                                        Mẫu <strong>{selectedSpecimenId}</strong> sẽ được chuyển về hàng đợi KTV để kiểm tra và chạy lại.
                                     </p>
-
                                     {returnError && (
-                                        <div className="alert alert-danger py-2 small mb-3">
-                                            {returnError}
-                                        </div>
+                                        <div className="alert alert-danger py-2 small mb-2">{returnError}</div>
                                     )}
-
-                                    <div className="mb-3">
-                                        <label className="form-label fw-semibold text-dark">
-                                            Lý do yêu cầu hiệu chỉnh <span className="text-danger">*</span>
-                                        </label>
-                                        <textarea
-                                            className="form-control"
-                                            rows="4"
-                                            placeholder="Ví dụ: Chỉ số chênh lệch Delta check vượt quá 20% so với tiền sử; yêu cầu chạy lại mẫu trên máy phân tích dự phòng HM-01..."
-                                            value={returnReason}
-                                            onChange={(e) => setReturnReason(e.target.value)}
-                                            required
-                                        ></textarea>
-                                        <div className="form-text">Yêu cầu tối thiểu 10 ký tự.</div>
-                                    </div>
+                                    <label className="form-label small fw-semibold text-dark">
+                                        Lý do yêu cầu hiệu chỉnh <span className="text-danger">*</span>
+                                    </label>
+                                    <textarea
+                                        className="form-control form-control-sm"
+                                        rows="3"
+                                        placeholder="Nêu rõ chỉ số cần kiểm tra lại hoặc yêu cầu chạy lại mẫu..."
+                                        value={returnReason}
+                                        onChange={(e) => setReturnReason(e.target.value)}
+                                        required
+                                    />
+                                    <div className="form-text">Tối thiểu 10 ký tự.</div>
                                 </div>
-                                <div className="modal-footer bg-light border-top">
+                                <div className="modal-footer border-top">
                                     <button
                                         type="button"
-                                        className="btn btn-secondary"
+                                        className="btn btn-sm btn-light border rounded-pill px-3"
                                         onClick={() => setShowReturnModal(false)}
                                     >
-                                        Hủy Bỏ
+                                        Hủy
                                     </button>
                                     <button
                                         type="submit"
-                                        className="btn btn-warning text-dark fw-semibold"
+                                        className="btn btn-sm btn-warning text-dark fw-semibold rounded-pill px-3"
                                         disabled={submitting}
                                     >
-                                        {submitting ? "Đang xử lý..." : "Xác Nhận Trả Mẫu"}
+                                        {submitting ? "Đang xử lý..." : "Xác nhận trả mẫu"}
                                     </button>
                                 </div>
                             </form>

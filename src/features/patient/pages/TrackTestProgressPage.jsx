@@ -138,16 +138,23 @@ export default function TrackTestProgressPage() {
         if (!pid) return;
 
         let active = true;
-        fetchPatientTrackings(pid).then((list) => {
-            if (!active || !Array.isArray(list) || list.length === 0) return;
-            const sorted = [...list].sort((a, b) => {
-                const tA = new Date(a?.updatedAt || a?.lastUpdated || a?.createdAt || a?.orderDate || 0).getTime() || 0;
-                const tB = new Date(b?.updatedAt || b?.lastUpdated || b?.createdAt || b?.orderDate || 0).getTime() || 0;
-                return tB - tA;
+        const loadTrackings = () => {
+            fetchPatientTrackings(pid).then((list) => {
+                if (!active || !Array.isArray(list)) return;
+                const sorted = [...list].sort((a, b) => {
+                    const tA = new Date(a?.updatedAt || a?.lastUpdated || a?.createdAt || a?.orderedAt || a?.orderDate || 0).getTime() || 0;
+                    const tB = new Date(b?.updatedAt || b?.lastUpdated || b?.createdAt || b?.orderedAt || b?.orderDate || 0).getTime() || 0;
+                    return tB - tA;
+                });
+                setMyTrackings(sorted);
             });
-            setMyTrackings(sorted);
-        });
-        return () => { active = false; };
+        };
+        loadTrackings();
+        window.addEventListener("bms:addon-order-paid", loadTrackings);
+        return () => {
+            active = false;
+            window.removeEventListener("bms:addon-order-paid", loadTrackings);
+        };
     }, []);
 
     useEffect(() => {
@@ -467,11 +474,13 @@ export default function TrackTestProgressPage() {
                                             const isUrgent = item.priority === "Stat" || item.priority === "Urgent";
                                             const statusPill = item.isRejected
                                                 ? { bg: '#FEE2E2', color: '#B91C1C', label: 'Mẫu bị từ chối' }
-                                                : item.isRerunRequested
-                                                    ? { bg: '#FEF3C7', color: '#92400E', label: 'Đang chạy lại' }
-                                                    : item.isCompleted
-                                                        ? { bg: '#DCFCE7', color: '#166534', label: 'Đã có kết quả' }
-                                                        : { bg: '#EEF4FD', color: '#1E60E6', label: 'Đang xử lý' };
+                                                : item.requiresPayment
+                                                    ? { bg: '#FEF3C7', color: '#92400E', label: 'Chờ thanh toán bổ sung' }
+                                                    : item.isRerunRequested
+                                                        ? { bg: '#FEF3C7', color: '#92400E', label: 'Đang chạy lại' }
+                                                        : item.isCompleted
+                                                            ? { bg: '#DCFCE7', color: '#166534', label: 'Đã có kết quả' }
+                                                            : { bg: '#EEF4FD', color: '#1E60E6', label: 'Đang xử lý' };
 
                                             return (
                                                 <tr
@@ -485,6 +494,11 @@ export default function TrackTestProgressPage() {
                                                             <span className="font-monospace fw-bold" style={{ color: '#1E60E6', fontSize: '13.5px' }}>
                                                                 {formatTrackingCode(item)}
                                                             </span>
+                                                            {item.isAdditional && (
+                                                                <span className="badge" style={{ backgroundColor: '#EFF6FF', color: '#1D4ED8', fontSize: '10.5px', fontWeight: 700, border: '1px solid #BFDBFE' }}>
+                                                                    Bổ sung
+                                                                </span>
+                                                            )}
                                                             {isUrgent && (
                                                                 <span className="badge" style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', fontSize: '10.5px', fontWeight: 700 }}>
                                                                     STAT
@@ -549,6 +563,16 @@ export default function TrackTestProgressPage() {
                                                     </td>
                                                     <td className="text-end text-nowrap" onClick={(e) => e.stopPropagation()}>
                                                         <div className="d-inline-flex align-items-center gap-2">
+                                                            {item.requiresPayment && (item.orderId || item.orderNumber) && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-sm btn-warning rounded-pill fw-bold"
+                                                                    style={{ fontSize: '12px', padding: '4px 12px', color: '#78350F' }}
+                                                                    onClick={() => navigate(`/payments/checkout?orderId=${encodeURIComponent(item.orderId || item.orderNumber)}`)}
+                                                                >
+                                                                    Quét QR thanh toán
+                                                                </button>
+                                                            )}
                                                             <button
                                                                 type="button"
                                                                 className="btn btn-sm btn-outline-primary rounded-pill d-inline-flex align-items-center gap-1"

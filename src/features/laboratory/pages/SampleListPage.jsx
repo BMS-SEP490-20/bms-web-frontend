@@ -686,9 +686,19 @@ export default function SampleListPage() {
                             />
                           </td>
                           <td>
-                            <code className="text-primary fw-semibold bg-light px-1 py-0.5 rounded small d-block">
-                              {apt.orderNumber || apt.appointmentId}
-                            </code>
+                            <div className="d-flex align-items-center gap-1 flex-wrap">
+                              <code className="text-primary fw-semibold bg-light px-1 py-0.5 rounded small">
+                                {apt.orderNumber || apt.appointmentId}
+                              </code>
+                              {apt.isAdditional && (
+                                <span
+                                  className="badge rounded-pill px-1.5 py-0.5 fw-semibold"
+                                  style={{ fontSize: "10px", backgroundColor: "#EFF6FF", color: "#1D4ED8", border: "1px solid #BFDBFE" }}
+                                >
+                                  Bổ sung
+                                </span>
+                              )}
+                            </div>
                             {apt.orderNumber && apt.appointmentId && apt.appointmentId !== apt.orderNumber && (
                               <span className="text-muted font-monospace" style={{ fontSize: "10.5px" }}>
                                 {apt.appointmentId}

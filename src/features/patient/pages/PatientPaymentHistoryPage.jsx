@@ -177,6 +177,9 @@ export default function PatientPaymentHistoryPage() {
           statusText: isPaid ? 'Đã thanh toán' : 'Chờ thanh toán',
           paidAt: item.paidAt || item.createdAt || null,
           appointmentCode: item.appointmentCode || item.appointmentId || '—',
+          orderId: item.orderId || null,
+          orderNumber: item.orderNumber || null,
+          isAdditional: Boolean(item.isAdditional || item.orderId || item.orderNumber),
           cashierName: item.cashierName || (rawMethod.includes('cash') ? 'Thu ngân quầy tiếp đón' : '—'),
           bankCode: item.bankCode || '',
           items: Array.isArray(item.items) && item.items.length > 0 ? item.items : [
@@ -213,6 +216,9 @@ export default function PatientPaymentHistoryPage() {
 
   useEffect(() => {
     fetchInvoices();
+    const onAddonPaid = () => fetchInvoices();
+    window.addEventListener('bms:addon-order-paid', onAddonPaid);
+    return () => window.removeEventListener('bms:addon-order-paid', onAddonPaid);
   }, [fetchInvoices]);
 
   const displayedTransactions = useMemo(() => {
@@ -482,8 +488,20 @@ export default function PatientPaymentHistoryPage() {
                         {formatDateTime(item.paidAt)}
                       </td>
                       <td>
-                        <div className="fw-semibold text-dark" style={{ fontSize: 13 }}>{item.packageName}</div>
-                        <div className="text-muted" style={{ fontSize: 11.5 }}>Mã hẹn: {item.appointmentCode}</div>
+                        <div className="d-flex align-items-center gap-1.5 flex-wrap">
+                          <span className="fw-semibold text-dark" style={{ fontSize: 13 }}>{item.packageName}</span>
+                          {item.isAdditional && (
+                            <span
+                              className="badge rounded-pill px-2 py-0.5 fw-semibold"
+                              style={{ fontSize: 10.5, backgroundColor: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE' }}
+                            >
+                              Chỉ định bổ sung
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-muted" style={{ fontSize: 11.5 }}>
+                          {item.orderNumber ? `Mã chỉ định: ${item.orderNumber} · ` : ''}Mã hẹn: {item.appointmentCode}
+                        </div>
                       </td>
                       <td>
                         <span className="badge bg-light text-dark rounded-pill px-2.5 py-1 fw-normal" style={{ fontSize: 11.5 }}>
@@ -522,7 +540,13 @@ export default function PatientPaymentHistoryPage() {
                           <button
                             type="button"
                             className="btn btn-primary btn-sm rounded-pill py-1 px-3 fw-semibold"
-                            onClick={() => navigate(`/payments/checkout?invoiceId=${item.id}&appointmentId=${item.appointmentCode}&amount=${item.amount}`)}
+                            onClick={() => {
+                              if (item.orderId) {
+                                navigate(`/payments/checkout?orderId=${encodeURIComponent(item.orderId)}&invoiceId=${encodeURIComponent(item.id)}`);
+                              } else {
+                                navigate(`/payments/checkout?invoiceId=${item.id}&appointmentId=${item.appointmentCode}&amount=${item.amount}`);
+                              }
+                            }}
                           >
                             Thanh toán <ArrowRight className="ms-1"  size="1em"/>
                           </button>

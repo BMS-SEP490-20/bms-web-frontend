@@ -10,13 +10,14 @@ function money(value) {
   return `${new Intl.NumberFormat('vi-VN').format(value || 0)} đ`;
 }
 
-function Invoice({ checkout, onDone, onBack }) {
+function Invoice({ checkout, onDone, onBack, onSimulate, simulating }) {
+  const isAdditional = Boolean(checkout.isAdditionalOrder || checkout.orderNumber);
   return (
     <section className="bms-sepay-card">
       <header className="bms-sepay-head">
         <div>
-          <p>Phiếu thanh toán</p>
-          <h1>{checkout.appointmentCode}</h1>
+          <p>{isAdditional ? 'Phiếu thanh toán chỉ định bổ sung' : 'Phiếu thanh toán'}</p>
+          <h1>{isAdditional ? (checkout.orderNumber || checkout.appointmentCode) : checkout.appointmentCode}</h1>
         </div>
         <span className={`bms-sepay-status${checkout.paid ? ' is-paid' : ''}`}>
           {checkout.paid ? null : <i />}
@@ -26,9 +27,10 @@ function Invoice({ checkout, onDone, onBack }) {
 
       {!checkout.paid && checkout.qrUrl ? <img src={checkout.qrUrl} alt="Mã QR chuyển khoản" /> : null}
 
-      <h2>Lịch khám</h2>
+      <h2>{isAdditional ? 'Thông tin chỉ định bổ sung' : 'Lịch khám'}</h2>
       <dl>
         <div><dt>Gói xét nghiệm</dt><dd>{checkout.packageName || '—'}</dd></div>
+        {isAdditional && checkout.appointmentCode ? <div><dt>Mã lịch hẹn gốc</dt><dd>{checkout.appointmentCode}</dd></div> : null}
         <div><dt>Ngày khám</dt><dd>{checkout.visitDate || '—'}</dd></div>
         <div><dt>Khung giờ</dt><dd>{checkout.slotTime || '—'}</dd></div>
         <div><dt>Bác sĩ</dt><dd>{checkout.doctorName || '—'}</dd></div>
@@ -46,8 +48,15 @@ function Invoice({ checkout, onDone, onBack }) {
         <div className="is-amount"><dt>Số tiền</dt><dd>{money(checkout.amount)}</dd></div>
       </dl>
 
+      {!checkout.paid && checkout.allowSandbox && onSimulate ? (
+        <button type="button" className="bms-sepay-done" disabled={simulating} onClick={onSimulate}>
+          {simulating ? 'Đang xác nhận...' : 'Xác nhận thanh toán Demo (Sandbox)'}
+        </button>
+      ) : null}
       {checkout.paid ? (
-        <button type="button" className="bms-sepay-done" onClick={onDone}>Xem lịch của tôi (Đã cấp mã QR)</button>
+        <button type="button" className="bms-sepay-done" onClick={onDone}>
+          {isAdditional ? 'Theo dõi tiến trình xét nghiệm' : 'Xem lịch của tôi (Đã cấp mã QR)'}
+        </button>
       ) : null}
       <button type="button" className="bms-sepay-back" onClick={onBack}>Quay lại</button>
     </section>
@@ -57,10 +66,14 @@ function Invoice({ checkout, onDone, onBack }) {
 export default function ProcessPaymentPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const orderId = searchParams.get('orderId') || '';
   const appointmentId = searchParams.get('appointmentId') || searchParams.get('id') || '';
+  const isOrderMode = Boolean(orderId);
+  const targetId = isOrderMode ? orderId : appointmentId;
   const [checkout, setCheckout] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [simulating, setSimulating] = useState(false);
   const [paidNotice, setPaidNotice] = useState(false);
   const noticed = useRef(false);
 
@@ -73,16 +86,23 @@ export default function ProcessPaymentPage() {
   }, [checkout?.paid]);
 
   useEffect(() => {
-    if (!appointmentId) {
-      setError('Thiếu mã lịch hẹn.');
+    if (!targetId) {
+      setError('Thiếu mã lịch hẹn hoặc mã chỉ định.');
       setLoading(false);
       return undefined;
     }
 
+    const checkoutUrl = isOrderMode
+      ? `/payments/sepay/order-checkout/${encodeURIComponent(targetId)}`
+      : `/payments/sepay/checkout/${encodeURIComponent(targetId)}`;
+    const statusUrl = isOrderMode
+      ? `/payments/sepay/order-status/${encodeURIComponent(targetId)}`
+      : `/payments/sepay/status/${encodeURIComponent(targetId)}`;
+
     let active = true;
     const load = async () => {
       try {
-        const res = await api.get(`/payments/sepay/checkout/${encodeURIComponent(appointmentId)}`);
+        const res = await api.get(checkoutUrl);
         if (!active) return;
         setCheckout(res.data?.data || null);
         setError('');
@@ -99,12 +119,12 @@ export default function ProcessPaymentPage() {
     const timer = setInterval(async () => {
       if (settled) return;
       try {
-        const res = await api.get(`/payments/sepay/status/${encodeURIComponent(appointmentId)}`);
+        const res = await api.get(statusUrl);
         if (!active) return;
         if (res.data?.data?.paid) {
           settled = true;
           clearInterval(timer);
-          const full = await api.get(`/payments/sepay/checkout/${encodeURIComponent(appointmentId)}`);
+          const full = await api.get(checkoutUrl);
           if (!active) return;
           setCheckout(full.data?.data || null);
         }
@@ -116,7 +136,30 @@ export default function ProcessPaymentPage() {
       active = false;
       clearInterval(timer);
     };
-  }, [appointmentId]);
+  }, [targetId, isOrderMode]);
+
+  const handleSimulate = async () => {
+    if (!targetId || simulating) return;
+    setSimulating(true);
+    try {
+      const simUrl = isOrderMode
+        ? `/payments/sepay/order-simulate/${encodeURIComponent(targetId)}`
+        : `/payments/sepay/simulate/${encodeURIComponent(targetId)}`;
+      const checkoutUrl = isOrderMode
+        ? `/payments/sepay/order-checkout/${encodeURIComponent(targetId)}`
+        : `/payments/sepay/checkout/${encodeURIComponent(targetId)}`;
+      await api.post(simUrl);
+      const full = await api.get(checkoutUrl);
+      setCheckout(full.data?.data || null);
+      if (isOrderMode) {
+        window.dispatchEvent(new CustomEvent('bms:addon-order-paid', { detail: { orderId: targetId } }));
+      }
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Không thể mô phỏng thanh toán.');
+    } finally {
+      setSimulating(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -140,8 +183,10 @@ export default function ProcessPaymentPage() {
       {paidNotice ? <div className="bms-sepay-toast" role="status">Đã nhận thanh toán.</div> : null}
       <Invoice
         checkout={checkout}
-        onDone={() => navigate('/appointments')}
+        onDone={() => navigate(isOrderMode ? '/patient/tracking' : '/appointments')}
         onBack={() => navigate(-1)}
+        onSimulate={handleSimulate}
+        simulating={simulating}
       />
     </div>
   );

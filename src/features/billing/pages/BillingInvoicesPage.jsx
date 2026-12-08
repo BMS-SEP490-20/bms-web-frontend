@@ -480,11 +480,21 @@ export default function BillingInvoicesPage() {
                         </td>
 
                         <td style={{ padding: '12px 16px', maxWidth: '240px' }}>
-                          <div className="text-truncate text-dark fw-medium" title={mainItem}>
-                            {mainItem}
+                          <div className="d-flex align-items-center gap-1.5 flex-wrap">
+                            <div className="text-truncate text-dark fw-medium" title={mainItem}>
+                              {mainItem}
+                            </div>
+                            {(inv.isAdditional || inv.orderId || inv.orderNumber) && (
+                              <span
+                                className="badge rounded-pill px-2 py-0.5 fw-semibold"
+                                style={{ fontSize: '10px', backgroundColor: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE' }}
+                              >
+                                Chỉ định bổ sung
+                              </span>
+                            )}
                           </div>
                           <div className="text-muted small">
-                            {inv.items?.length || 1} mục dịch vụ {moreItemsCount > 0 && `(+${moreItemsCount} chỉ số)`}
+                            {inv.orderNumber ? `${inv.orderNumber} · ` : ''}{inv.items?.length || 1} mục dịch vụ {moreItemsCount > 0 && `(+${moreItemsCount} chỉ số)`}
                           </div>
                         </td>
 

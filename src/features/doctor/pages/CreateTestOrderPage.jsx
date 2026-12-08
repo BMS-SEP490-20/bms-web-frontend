@@ -12,7 +12,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Modal, Button as BsButton, Card, Badge, Spinner, Form, Alert } from "react-bootstrap";
-import { Search, ClipboardList, AlertTriangle, CheckCircle2, Save, User, Stethoscope, X as LucideX, Check as LucideCheck, RefreshCw, HeartPulse, Ban, Send, Megaphone, PackageCheck, Phone, Mail, Calendar, CreditCard, ShieldCheck } from 'lucide-react';
+import { Search, ClipboardList, AlertTriangle, CheckCircle2, Save, User, Stethoscope, X as LucideX, Check as LucideCheck, RefreshCw, HeartPulse, Ban, Send, Megaphone, PackageCheck, Phone, Mail, Calendar, CreditCard, ShieldCheck, Plus } from 'lucide-react';
 import TablePagination, { usePagination } from "../../../components/ui/TablePagination";
 import {
   createTestOrder,
@@ -101,11 +101,12 @@ const isOrderDispatched = (order) => {
 
 const isOrderDraft = (order) => String(order?.status || "").toLowerCase() === "draft";
 
-const formatDispatchedStatusLabel = (status) => {
+const formatDispatchedStatusLabel = (status, isAdditional = false, paymentDeferred = false) => {
   const st = String(status || "").toLowerCase();
+  if (isAdditional && st === "awaitingpayment" && !paymentDeferred) return "Chờ thanh toán bổ sung";
   if (st === "paidpendingsample" || st === "ordered" || st === "awaitingpayment") return "Đã chuyển Lab (Chờ lấy mẫu)";
   if (st === "samplecollected" || st === "intransit" || st === "received") return "Lab đã nhận ống mẫu";
-  if (st === "intesting" || st === "processing" || st === "testing") return "Đang chạy máy phân tích";
+  if (st === "intesting" || st === "processing" || st === "testing" || st === "inanalysis") return "Đang chạy máy phân tích";
   if (st === "completed" || st === "approved") return "Đã hoàn tất kết quả";
   return "Đã chuyển Lab";
 };
@@ -146,6 +147,9 @@ export default function CreateTestOrderPage() {
   const [loadingPatientDetail, setLoadingPatientDetail] = useState(false);
   const [selectedCodes, setSelectedCodes] = useState(new Set());
   const [lockedCodes, setLockedCodes] = useState(new Set());
+  const [extraCodes, setExtraCodes] = useState(new Set());
+  const [extraSearch, setExtraSearch] = useState("");
+  const [additionalOnlyMode, setAdditionalOnlyMode] = useState(false);
   const [editingDraftId, setEditingDraftId] = useState(null);
 
   const [vitals, setVitals] = useState({
@@ -256,6 +260,7 @@ export default function CreateTestOrderPage() {
       const orderByKey = new Map();
       orderList.forEach((ord) => {
         if (String(ord.status || "").toLowerCase() === "cancelled") return;
+        if (ord.isAdditional) return;
         const keys = [ord.appointmentId, ord.orderNumber, ord.id].filter(Boolean);
         keys.forEach((k) => {
           const lk = String(k).toLowerCase();
@@ -378,6 +383,7 @@ export default function CreateTestOrderPage() {
           orderByKey.get(String(enc.appointmentCode).toLowerCase()) ||
           orderList.find(
             (o) =>
+              !o.isAdditional &&
               String(o.status || "").toLowerCase() !== "cancelled" &&
               String(o.patientId || "").toLowerCase() === String(enc.patientId).toLowerCase() &&
               (String(o.appointmentId || "").toLowerCase() === String(enc.appointmentId).toLowerCase() ||
@@ -388,6 +394,7 @@ export default function CreateTestOrderPage() {
         if (!matchedOrder) {
           matchedOrder =
             orderList.find((o) => {
+              if (o.isAdditional) return false;
               const oid = o.orderNumber || o.id;
               if (!oid || usedOrderIds.has(oid)) return false;
               if (String(o.status || "").toLowerCase() === "cancelled") return false;
@@ -406,9 +413,23 @@ export default function CreateTestOrderPage() {
           usedOrderIds.add(matchedOrder.orderNumber || matchedOrder.id);
         }
 
+        const aptKeys = new Set(
+          [enc.appointmentId, enc.appointmentCode, matchedOrder?.id]
+            .filter(Boolean)
+            .map((v) => String(v).toLowerCase())
+        );
+        const additionalOrders = orderList.filter((o) => {
+          if (!o.isAdditional) return false;
+          if (String(o.status || "").toLowerCase() === "cancelled") return false;
+          const oApt = String(o.appointmentId || "").toLowerCase();
+          const oParent = String(o.parentOrderId || "").toLowerCase();
+          return (oApt && aptKeys.has(oApt)) || (oParent && aptKeys.has(oParent));
+        });
+
         return {
           ...enc,
-          linkedOrder: matchedOrder
+          linkedOrder: matchedOrder,
+          additionalOrders
         };
       });
 
@@ -451,11 +472,15 @@ export default function CreateTestOrderPage() {
   );
 
   const handleOpenClinicalModal = useCallback(
-    async (enc) => {
-      if (isOrderDispatched(enc.linkedOrder)) {
+    async (enc, opts = {}) => {
+      const isAddOnly = Boolean(opts?.additionalOnly);
+      if (!isAddOnly && isOrderDispatched(enc.linkedOrder)) {
         return;
       }
 
+      setAdditionalOnlyMode(isAddOnly);
+      setExtraCodes(new Set());
+      setExtraSearch("");
       setActiveModalEncounter(enc);
       setModalPatientDetail(null);
       setModalError("");
@@ -469,19 +494,21 @@ export default function CreateTestOrderPage() {
       const preSet = new Set();
       const lockSet = new Set();
       const matchedPkg = resolveBookedPackageInCatalog(enc.packageCode, enc.packageName);
-      if (matchedPkg) {
-        preSet.add(matchedPkg.code);
-        lockSet.add(matchedPkg.code);
-      } else if (enc.packageCode) {
-        preSet.add(String(enc.packageCode).trim().toUpperCase());
-        lockSet.add(String(enc.packageCode).trim().toUpperCase());
-      } else if (enc.packageName) {
-        const fallbackCode = String(enc.packageName).trim().toUpperCase();
-        preSet.add(fallbackCode);
-        lockSet.add(fallbackCode);
+      if (!isAddOnly) {
+        if (matchedPkg) {
+          preSet.add(matchedPkg.code);
+          lockSet.add(matchedPkg.code);
+        } else if (enc.packageCode) {
+          preSet.add(String(enc.packageCode).trim().toUpperCase());
+          lockSet.add(String(enc.packageCode).trim().toUpperCase());
+        } else if (enc.packageName) {
+          const fallbackCode = String(enc.packageName).trim().toUpperCase();
+          preSet.add(fallbackCode);
+          lockSet.add(fallbackCode);
+        }
       }
 
-      if (isOrderDraft(enc.linkedOrder)) {
+      if (!isAddOnly && isOrderDraft(enc.linkedOrder)) {
         const draft = enc.linkedOrder;
         setEditingDraftId(draft.orderNumber || draft.id);
         if (preSet.size === 0 && Array.isArray(draft.items) && draft.items.length > 0 && draft.items[0]?.testCode) {
@@ -494,6 +521,14 @@ export default function CreateTestOrderPage() {
         );
         setClinicalIndication(draft.clinicalIndication || "Khám lâm sàng & chỉ định xét nghiệm theo lịch hẹn");
         if (draft.priority) setPriority(draft.priority);
+      } else if (isAddOnly) {
+        setEditingDraftId(null);
+        setSelectedIcdCodes(
+          Array.isArray(enc.linkedOrder?.icd10Codes) && enc.linkedOrder.icd10Codes.length > 0
+            ? enc.linkedOrder.icd10Codes
+            : ["E11.9"]
+        );
+        setClinicalIndication("Chỉ định xét nghiệm bổ sung phát sinh trong quá trình khám lâm sàng");
       } else {
         setEditingDraftId(null);
         setSelectedIcdCodes(["E11.9"]);
@@ -638,14 +673,67 @@ export default function CreateTestOrderPage() {
     [selectedTests]
   );
 
+  const alreadyOrderedCodes = useMemo(() => {
+    const set = new Set();
+    selectedCodes.forEach((c) => set.add(String(c).toUpperCase()));
+    if (activeModalEncounter?.packageCode) {
+      set.add(String(activeModalEncounter.packageCode).trim().toUpperCase());
+    }
+    const existingOrders = [
+      activeModalEncounter?.linkedOrder,
+      ...(activeModalEncounter?.additionalOrders || [])
+    ].filter(Boolean);
+    existingOrders.forEach((ord) => {
+      if (String(ord.status || "").toLowerCase() === "cancelled") return;
+      (ord.items || []).forEach((it) => {
+        if (it?.testCode) set.add(String(it.testCode).toUpperCase());
+      });
+    });
+    return set;
+  }, [selectedCodes, activeModalEncounter]);
+
+  const availableExtraCatalog = useMemo(() => {
+    const q = normalizeViText(extraSearch.trim());
+    return catalog.filter((pkg) => {
+      const codeUpper = String(pkg.code || "").toUpperCase();
+      if (!codeUpper || alreadyOrderedCodes.has(codeUpper)) return false;
+      if (!q) return true;
+      return (
+        normalizeViText(pkg.name).includes(q) ||
+        normalizeViText(pkg.code).includes(q) ||
+        normalizeViText(pkg.category).includes(q)
+      );
+    });
+  }, [catalog, alreadyOrderedCodes, extraSearch]);
+
+  const selectedExtraTests = useMemo(
+    () => catalog.filter((pkg) => extraCodes.has(pkg.code)),
+    [catalog, extraCodes]
+  );
+
+  const extraAmount = useMemo(
+    () => selectedExtraTests.reduce((sum, t) => sum + (Number(t.price) || 0), 0),
+    [selectedExtraTests]
+  );
+
+  const toggleExtraCode = useCallback((code) => {
+    setExtraCodes((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return next;
+    });
+  }, []);
+
   const fastingInfo = useMemo(() => {
-    const hasFasting = selectedTests.some(
+    const combined = [...selectedTests, ...selectedExtraTests];
+    const hasFasting = combined.some(
       (t) =>
         String(t.preparationNotes || "").toLowerCase().includes("nhịn") ||
         String(t.preparationNotes || "").toLowerCase().includes("fast")
     );
     return { required: hasFasting, maxHours: hasFasting ? 8 : 0 };
-  }, [selectedTests]);
+  }, [selectedTests, selectedExtraTests]);
 
   const resolvedModalPatient = useMemo(() => {
     if (!activeModalEncounter) return null;
@@ -723,8 +811,12 @@ export default function CreateTestOrderPage() {
       setModalError("Thiếu định danh bệnh nhân trên lịch hẹn.");
       return;
     }
-    if (selectedTests.length === 0) {
-      setModalError("Vui lòng chọn ít nhất một gói hoặc chỉ số xét nghiệm.");
+    if (additionalOnlyMode ? selectedExtraTests.length === 0 : selectedTests.length === 0) {
+      setModalError(
+        additionalOnlyMode
+          ? "Vui lòng chọn ít nhất một gói xét nghiệm bổ sung."
+          : "Vui lòng chọn ít nhất một gói hoặc chỉ số xét nghiệm."
+      );
       return;
     }
     const currentVitalsCheck = validateVitals(vitals, { requireExamVitals: !isDraft });
@@ -751,9 +843,76 @@ export default function CreateTestOrderPage() {
     try {
       let resData = null;
 
-      if (!isDraft && editingDraftId) {
+      if (additionalOnlyMode) {
+        if (selectedExtraTests.length === 0) {
+          setModalError("Vui lòng chọn ít nhất 1 gói xét nghiệm bổ sung.");
+          setSubmitting(false);
+          return;
+        }
+        const payload = {
+          patientId: activeModalEncounter.patientId,
+          patientName: activeModalEncounter.patientName,
+          patientGender: activeModalEncounter.patientGender,
+          patientAge: Number(activeModalEncounter.patientAge) || 35,
+          appointmentId: activeModalEncounter.appointmentId || activeModalEncounter.appointmentCode,
+          parentOrderId: activeModalEncounter.linkedOrder?.id || null,
+          isAdditional: true,
+          doctorId,
+          doctorName,
+          icd10Codes: selectedIcdCodes,
+          icd10Code: selectedIcdCodes[0] || "E11.9",
+          priority,
+          clinicalIndication: clinicalIndication.trim(),
+          specialInstructions: specialInstructions.trim(),
+          scheduledDate: new Date().toISOString().split("T")[0],
+          saveAsDraft: false,
+          items: selectedExtraTests.map((t) => ({
+            testCode: t.code,
+            testName: t.name,
+            category: t.category || "Biochemistry",
+            tubeType: t.tubeType || "Serum-Đỏ/Vàng",
+            volumeMl: 4.0,
+            turnaroundTime: t.turnaroundTime || "~2h",
+            preparationNotes: t.preparationNotes || "Không yêu cầu",
+            price: Number(t.price) || 0
+          }))
+        };
+        const res = await createTestOrder(payload);
+        resData = res?.data || res;
+      } else if (!isDraft && editingDraftId) {
         const res = await submitDraftTestOrder(editingDraftId, { icd10Codes: selectedIcdCodes });
         resData = res?.data || res;
+        if (selectedExtraTests.length > 0) {
+          const addonRes = await createTestOrder({
+            patientId: activeModalEncounter.patientId,
+            patientName: activeModalEncounter.patientName,
+            patientGender: activeModalEncounter.patientGender,
+            patientAge: Number(activeModalEncounter.patientAge) || 35,
+            appointmentId: activeModalEncounter.appointmentId || activeModalEncounter.appointmentCode,
+            parentOrderId: resData?.id || editingDraftId,
+            isAdditional: true,
+            doctorId,
+            doctorName,
+            icd10Codes: selectedIcdCodes,
+            icd10Code: selectedIcdCodes[0] || "E11.9",
+            priority,
+            clinicalIndication: `Chỉ định bổ sung: ${clinicalIndication.trim()}`,
+            specialInstructions: specialInstructions.trim(),
+            scheduledDate: new Date().toISOString().split("T")[0],
+            saveAsDraft: false,
+            items: selectedExtraTests.map((t) => ({
+              testCode: t.code,
+              testName: t.name,
+              category: t.category || "Biochemistry",
+              tubeType: t.tubeType || "Serum-Đỏ/Vàng",
+              volumeMl: 4.0,
+              turnaroundTime: t.turnaroundTime || "~2h",
+              preparationNotes: t.preparationNotes || "Không yêu cầu",
+              price: Number(t.price) || 0
+            }))
+          });
+          if (resData) resData.additionalOrder = addonRes?.data || addonRes;
+        }
       } else {
         const payload = {
           patientId: activeModalEncounter.patientId,
@@ -770,6 +929,7 @@ export default function CreateTestOrderPage() {
           specialInstructions: specialInstructions.trim(),
           scheduledDate: new Date().toISOString().split("T")[0],
           saveAsDraft: isDraft,
+          additionalTestCodes: isDraft ? [] : Array.from(extraCodes),
           items: selectedTests.map((t) => ({
             testCode: t.code,
             testName: t.name,
@@ -805,7 +965,7 @@ export default function CreateTestOrderPage() {
             icd10Code: firstIcd,
             icd10Name: icdObj?.name || "Chẩn đoán lâm sàng",
             diagnosis: clinicalIndication.trim(),
-            treatmentPlan: `Chỉ định xét nghiệm #${resData?.orderNumber || ""}: ${selectedTests.map((t) => t.name).join(", ")}`
+            treatmentPlan: `Chỉ định xét nghiệm #${resData?.orderNumber || ""}: ${(additionalOnlyMode ? selectedExtraTests : [...selectedTests, ...selectedExtraTests]).map((t) => t.name).join(", ")}`
           })
           .catch(() => null);
       }
@@ -1045,13 +1205,42 @@ export default function CreateTestOrderPage() {
 
                       <td>
                         {dispatched ? (
-                          <div>
-                            <Badge bg="success-subtle" text="success" className="border border-success-subtle rounded-pill px-2.5 py-1">
-                              ✓ {formatDispatchedStatusLabel(ord.status)}
-                            </Badge>
-                            <div className="small text-muted font-monospace mt-0.5">
-                              Chỉ định: <strong>{ord.orderNumber}</strong>
+                          <div className="d-flex flex-column gap-1">
+                            <div>
+                              <Badge bg="success-subtle" text="success" className="border border-success-subtle rounded-pill px-2.5 py-1">
+                                ✓ {formatDispatchedStatusLabel(ord.status, false, ord.paymentDeferred)}
+                              </Badge>
+                              <div className="small text-muted font-monospace mt-0.5">
+                                Chỉ định: <strong>{ord.orderNumber}</strong>
+                              </div>
                             </div>
+                            {(enc.additionalOrders || []).map((addon) => {
+                              const addonUnpaid = String(addon.status || "").toLowerCase() === "awaitingpayment" && !addon.paymentDeferred;
+                              return (
+                                <div key={addon.id || addon.orderNumber} className="d-flex align-items-center gap-1 flex-wrap">
+                                  <Badge
+                                    bg={addonUnpaid ? "warning-subtle" : "primary-subtle"}
+                                    text={addonUnpaid ? "warning-emphasis" : "primary"}
+                                    className={`border ${addonUnpaid ? "border-warning-subtle" : "border-primary-subtle"} rounded-pill px-2 py-0.5`}
+                                    style={{ fontSize: "10.5px" }}
+                                  >
+                                    + Bổ sung {addon.orderNumber} · {formatDispatchedStatusLabel(addon.status, true, addon.paymentDeferred)}
+                                  </Badge>
+                                  {addonUnpaid && (
+                                    <BsButton
+                                      variant="outline-danger"
+                                      size="sm"
+                                      className="rounded-pill px-1.5 py-0"
+                                      style={{ fontSize: "10px", lineHeight: 1.4 }}
+                                      title="Hủy chỉ định bổ sung chưa thanh toán"
+                                      onClick={() => setCancelTargetOrder(addon)}
+                                    >
+                                      <Ban size={10} />
+                                    </BsButton>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         ) : draft ? (
                           <div>
@@ -1070,10 +1259,16 @@ export default function CreateTestOrderPage() {
                       <td className="text-end pe-3">
 
                         {dispatched ? (
-                          <div className="d-inline-flex align-items-center gap-1.5">
-                            <span className="badge bg-success text-white rounded-pill px-2.5 py-1.5 small fw-semibold">
-                              <LucideCheck className="me-1"  size="1em"/> Đã chuyển Lab
-                            </span>
+                          <div className="d-inline-flex align-items-center gap-1.5 flex-wrap justify-content-end">
+                            <BsButton
+                              variant="outline-primary"
+                              size="sm"
+                              className="rounded-pill px-2.5 py-1 fw-semibold d-inline-flex align-items-center gap-1 text-nowrap"
+                              style={{ fontSize: "12px" }}
+                              onClick={() => handleOpenClinicalModal(enc, { additionalOnly: true })}
+                            >
+                              <Plus size={12} /> Chỉ định thêm
+                            </BsButton>
                             {(String(ord.status || "").toLowerCase() === "paidpendingsample" ||
                               String(ord.status || "").toLowerCase() === "ordered") && (
                                 <BsButton
@@ -1203,20 +1398,50 @@ export default function CreateTestOrderPage() {
           )}
 
           {dispatchedOrderResult && (
-            <div
-              className="d-flex align-items-center gap-3 mb-3"
-              style={{
-                backgroundColor: "#ECFDF5",
-                border: "1px solid #A7F3D0",
-                borderRadius: "12px",
-                padding: "12px 16px",
-                color: "#065F46",
-              }}
-            >
-              <CheckCircle2 size={22} style={{ color: "#059669", flexShrink: 0 }} />
-              <div style={{ fontSize: "14px", fontWeight: 700 }}>
-                Đã ký &amp; chuyển chỉ định #{dispatchedOrderResult.orderNumber || dispatchedOrderResult.id} xuống Phòng Lab thành công!
-              </div>
+            <div className="d-flex flex-column gap-2 mb-3">
+              {!dispatchedOrderResult.isAdditional && (
+                <div
+                  className="d-flex align-items-center gap-3"
+                  style={{
+                    backgroundColor: "#ECFDF5",
+                    border: "1px solid #A7F3D0",
+                    borderRadius: "12px",
+                    padding: "12px 16px",
+                    color: "#065F46",
+                  }}
+                >
+                  <CheckCircle2 size={22} style={{ color: "#059669", flexShrink: 0 }} />
+                  <div style={{ fontSize: "14px", fontWeight: 700 }}>
+                    Đã ký &amp; chuyển chỉ định gốc #{dispatchedOrderResult.orderNumber || dispatchedOrderResult.id} xuống Phòng Lab thành công!
+                  </div>
+                </div>
+              )}
+
+              {(dispatchedOrderResult.isAdditional || dispatchedOrderResult.additionalOrder) && (() => {
+                const addon = dispatchedOrderResult.isAdditional ? dispatchedOrderResult : dispatchedOrderResult.additionalOrder;
+                return (
+                  <div
+                    className="d-flex align-items-start gap-3"
+                    style={{
+                      backgroundColor: "#FFFBEB",
+                      border: "1px solid #FDE68A",
+                      borderRadius: "12px",
+                      padding: "12px 16px",
+                      color: "#92400E",
+                    }}
+                  >
+                    <CreditCard size={22} style={{ color: "#D97706", flexShrink: 0, marginTop: 2 }} />
+                    <div>
+                      <div style={{ fontSize: "14px", fontWeight: 700 }}>
+                        Đã phát hành chỉ định bổ sung #{addon.orderNumber || addon.id} ({Number(addon.totalAmount || 0).toLocaleString("vi-VN")} đ)
+                      </div>
+                      <div style={{ fontSize: "12.5px", marginTop: 2 }}>
+                        Hệ thống đã tự động tạo hóa đơn phụ thu và đẩy popup mã VietQR SePay tới ứng dụng Bệnh nhân (và Quầy thu ngân). Ngay sau khi thanh toán, đơn sẽ tự động chuyển xuống Phòng Lab lấy mẫu.
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
@@ -1834,16 +2059,16 @@ export default function CreateTestOrderPage() {
                     style={{ padding: "14px 18px", borderBottom: "1px solid #F1F5F9" }}
                   >
                     <span style={{ fontSize: "13.5px", fontWeight: 700, color: "#0F172A", display: "inline-flex", alignItems: "center", gap: "7px" }}>
-                      <PackageCheck size={15} style={{ color: "#059669" }} />
-                      3. Gói Dịch Vụ Bệnh Nhân Đã Đặt
+                      <PackageCheck size={15} style={{ color: additionalOnlyMode ? "#1E60E6" : "#059669" }} />
+                      {additionalOnlyMode ? "3. Chọn Xét Nghiệm Bổ Sung Phát Sinh" : "3. Gói Đã Đặt & Chỉ Định Bổ Sung"}
                     </span>
                     <span
                       style={{
                         fontSize: "11.5px",
                         fontWeight: 600,
-                        color: "#047857",
-                        backgroundColor: "#ECFDF5",
-                        border: "1px solid #A7F3D0",
+                        color: additionalOnlyMode ? "#B45309" : "#047857",
+                        backgroundColor: additionalOnlyMode ? "#FFFBEB" : "#ECFDF5",
+                        border: `1px solid ${additionalOnlyMode ? "#FDE68A" : "#A7F3D0"}`,
                         padding: "2px 10px",
                         borderRadius: "999px",
                         display: "inline-flex",
@@ -1852,96 +2077,197 @@ export default function CreateTestOrderPage() {
                       }}
                     >
                       <ShieldCheck size={12} />
-                      Cố định theo lịch hẹn
+                      {additionalOnlyMode ? "Thu phí bổ sung qua QR / Quầy" : "Gói gốc giữ nguyên · Có thể thêm phát sinh"}
                     </span>
                   </div>
 
                   <div style={{ padding: "16px 18px" }}>
-                    {selectedTests.length === 0 ? (
-                      <div
-                        style={{
-                          padding: "16px",
-                          borderRadius: "12px",
-                          backgroundColor: "#F8FAFC",
-                          border: "1px dashed #CBD5E1",
-                          textAlign: "center",
-                          fontSize: "13px",
-                          color: "#64748B",
-                        }}
-                      >
-                        Lịch hẹn này chưa gắn gói dịch vụ xét nghiệm cụ thể.
-                      </div>
-                    ) : (
-                      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                        {selectedTests.map((item) => (
+                    {!additionalOnlyMode && (
+                      <>
+                        {selectedTests.length === 0 ? (
                           <div
-                            key={item.code}
                             style={{
-                              display: "flex",
-                              alignItems: "flex-start",
-                              justifyContent: "space-between",
-                              gap: "12px",
-                              padding: "14px 16px",
+                              padding: "16px",
                               borderRadius: "12px",
-                              backgroundColor: "#F0F7FF",
-                              border: "1px solid #BFDBFE",
+                              backgroundColor: "#F8FAFC",
+                              border: "1px dashed #CBD5E1",
+                              textAlign: "center",
+                              fontSize: "13px",
+                              color: "#64748B",
                             }}
                           >
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div className="d-flex align-items-center gap-2 flex-wrap">
-                                <span style={{ fontSize: "14px", fontWeight: 700, color: "#0F172A", lineHeight: 1.35 }}>
-                                  {item.name}
-                                </span>
-                                <span
+                            Lịch hẹn này chưa gắn gói dịch vụ xét nghiệm cụ thể.
+                          </div>
+                        ) : (
+                          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                            {selectedTests.map((item) => (
+                              <div
+                                key={item.code}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "flex-start",
+                                  justifyContent: "space-between",
+                                  gap: "12px",
+                                  padding: "14px 16px",
+                                  borderRadius: "12px",
+                                  backgroundColor: "#F0F7FF",
+                                  border: "1px solid #BFDBFE",
+                                }}
+                              >
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                                    <span style={{ fontSize: "14px", fontWeight: 700, color: "#0F172A", lineHeight: 1.35 }}>
+                                      {item.name}
+                                    </span>
+                                    <span
+                                      style={{
+                                        fontSize: "11px",
+                                        fontWeight: 700,
+                                        color: "#047857",
+                                        backgroundColor: "#ECFDF5",
+                                        border: "1px solid #A7F3D0",
+                                        padding: "1px 8px",
+                                        borderRadius: "999px",
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      Đã đặt · Đã thanh toán
+                                    </span>
+                                  </div>
+                                  <div className="d-flex align-items-center flex-wrap gap-2 mt-1.5" style={{ fontSize: "12px", color: "#475569" }}>
+                                    <code style={{ color: "#1E60E6", fontWeight: 700 }}>{item.code}</code>
+                                    {item.category && (
+                                      <>
+                                        <span>·</span>
+                                        <span>{item.category}</span>
+                                      </>
+                                    )}
+                                    {item.turnaroundTime && (
+                                      <>
+                                        <span>·</span>
+                                        <span>Thời gian trả KQ dự kiến: <strong>{item.turnaroundTime}</strong></span>
+                                      </>
+                                    )}
+                                  </div>
+                                  {item.preparationNotes && (
+                                    <div style={{ fontSize: "12px", color: "#64748B", marginTop: "6px" }}>
+                                      Lưu ý chuẩn bị: {item.preparationNotes}
+                                    </div>
+                                  )}
+                                </div>
+                                <div
+                                  className="font-monospace"
                                   style={{
-                                    fontSize: "11px",
-                                    fontWeight: 700,
-                                    color: "#047857",
-                                    backgroundColor: "#ECFDF5",
-                                    border: "1px solid #A7F3D0",
-                                    padding: "1px 8px",
-                                    borderRadius: "999px",
+                                    fontSize: "15px",
+                                    fontWeight: 800,
+                                    color: "#1E60E6",
                                     whiteSpace: "nowrap",
+                                    flexShrink: 0,
                                   }}
                                 >
-                                  Đã đặt
-                                </span>
-                              </div>
-                              <div className="d-flex align-items-center flex-wrap gap-2 mt-1.5" style={{ fontSize: "12px", color: "#475569" }}>
-                                <code style={{ color: "#1E60E6", fontWeight: 700 }}>{item.code}</code>
-                                {item.category && (
-                                  <>
-                                    <span>·</span>
-                                    <span>{item.category}</span>
-                                  </>
-                                )}
-                                {item.turnaroundTime && (
-                                  <>
-                                    <span>·</span>
-                                    <span>Thời gian trả KQ dự kiến: <strong>{item.turnaroundTime}</strong></span>
-                                  </>
-                                )}
-                              </div>
-                              {item.preparationNotes && (
-                                <div style={{ fontSize: "12px", color: "#64748B", marginTop: "6px" }}>
-                                  Lưu ý chuẩn bị: {item.preparationNotes}
+                                  {Number(item.price || 0).toLocaleString("vi-VN")} đ
                                 </div>
-                              )}
-                            </div>
-                            <div
-                              className="font-monospace"
-                              style={{
-                                fontSize: "15px",
-                                fontWeight: 800,
-                                color: "#1E60E6",
-                                whiteSpace: "nowrap",
-                                flexShrink: 0,
-                              }}
-                            >
-                              {Number(item.price || 0).toLocaleString("vi-VN")} đ
-                            </div>
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
+                      </>
+                    )}
+
+                    {!dispatchedOrderResult && (
+                      <div
+                        className={additionalOnlyMode ? "" : "mt-3 pt-3"}
+                        style={additionalOnlyMode ? undefined : { borderTop: "1px dashed #CBD5E1" }}
+                      >
+                        <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                          <div style={{ fontSize: "13px", fontWeight: 700, color: "#0F172A", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                            <Plus size={14} style={{ color: "#1E60E6" }} />
+                            Chỉ định xét nghiệm bổ sung phát sinh ({selectedExtraTests.length} đã chọn)
+                          </div>
+                          {selectedExtraTests.length > 0 && (
+                            <span className="font-monospace fw-bold" style={{ fontSize: "12.5px", color: "#B45309" }}>
+                              Phụ thu: +{extraAmount.toLocaleString("vi-VN")} đ
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="position-relative mb-2">
+                          <Search
+                            size={14}
+                            style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: "#94A3B8" }}
+                          />
+                          <Form.Control
+                            size="sm"
+                            type="text"
+                            value={extraSearch}
+                            onChange={(e) => setExtraSearch(e.target.value)}
+                            placeholder="Tìm thêm gói xét nghiệm bổ sung theo tên hoặc mã (VD: Đường huyết, Mỡ máu, Gan...)..."
+                            style={{ paddingLeft: 32, borderRadius: 10, fontSize: "12.5px" }}
+                          />
+                        </div>
+
+                        <div
+                          style={{
+                            maxHeight: "220px",
+                            overflowY: "auto",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "6px",
+                            paddingRight: "2px",
+                          }}
+                        >
+                          {availableExtraCatalog.length === 0 ? (
+                            <div className="text-center py-3 small text-muted bg-light rounded-3 border">
+                              Không tìm thấy gói xét nghiệm bổ sung phù hợp.
+                            </div>
+                          ) : (
+                            availableExtraCatalog.map((pkg) => {
+                              const checked = extraCodes.has(pkg.code);
+                              return (
+                                <button
+                                  key={pkg.code}
+                                  type="button"
+                                  onClick={() => toggleExtraCode(pkg.code)}
+                                  className="text-start d-flex align-items-center justify-content-between gap-2"
+                                  style={{
+                                    padding: "9px 12px",
+                                    borderRadius: "10px",
+                                    border: `1px solid ${checked ? "#1E60E6" : "#E2E8F0"}`,
+                                    backgroundColor: checked ? "#EFF6FF" : "#FFFFFF",
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  <div className="d-flex align-items-center gap-2" style={{ minWidth: 0 }}>
+                                    <span
+                                      className="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                                      style={{
+                                        width: 18,
+                                        height: 18,
+                                        backgroundColor: checked ? "#1E60E6" : "#F1F5F9",
+                                        color: checked ? "#FFFFFF" : "#64748B",
+                                        border: checked ? "none" : "1px solid #CBD5E1",
+                                      }}
+                                    >
+                                      {checked ? <LucideCheck size={11} /> : <Plus size={11} />}
+                                    </span>
+                                    <div style={{ minWidth: 0 }}>
+                                      <div className="text-truncate fw-semibold" style={{ fontSize: "12.5px", color: "#0F172A" }}>
+                                        {pkg.name}
+                                      </div>
+                                      <div style={{ fontSize: "11px", color: "#64748B" }}>
+                                        <code style={{ color: "#1E60E6" }}>{pkg.code}</code>
+                                        {pkg.category ? ` · ${pkg.category}` : ""}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <span className="font-monospace fw-bold text-nowrap" style={{ fontSize: "12.5px", color: checked ? "#1E60E6" : "#334155" }}>
+                                    +{Number(pkg.price || 0).toLocaleString("vi-VN")} đ
+                                  </span>
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
                       </div>
                     )}
 
@@ -1949,14 +2275,16 @@ export default function CreateTestOrderPage() {
                       className="mt-3"
                       style={{
                         fontSize: "12px",
-                        color: "#64748B",
+                        color: "#475569",
                         backgroundColor: "#F8FAFC",
                         border: "1px solid #E2E8F0",
                         borderRadius: "10px",
                         padding: "9px 12px",
                       }}
                     >
-                      Hệ thống tự động nạp đúng gói dịch vụ bệnh nhân đã đăng ký theo lịch hẹn (không chọn thêm gói hoặc dịch vụ ngoài). Việc phân loại và sinh ống bệnh phẩm sẽ do Phòng Lab thực hiện khi tiếp nhận lấy mẫu.
+                      {additionalOnlyMode || selectedExtraTests.length > 0
+                        ? "Gói bệnh nhân đã đặt sẽ đi thẳng Phòng Lab. Phần chỉ định bổ sung sẽ tự sinh hóa đơn phụ thu và bật mã VietQR thanh toán ngay trên App/Web Bệnh nhân (hoặc thu tại Quầy) trước khi Phòng Lab lấy mẫu bổ sung."
+                        : "Gói bệnh nhân đã đăng ký theo lịch hẹn được nạp sẵn và chuyển thẳng Phòng Lab. Nếu khi khám phát sinh thêm xét nghiệm, bác sĩ có thể chọn bổ sung ngay phía trên."}
                     </div>
 
                     {fastingInfo.required && priority !== "STAT" && !dispatchedOrderResult && (
@@ -1989,14 +2317,31 @@ export default function CreateTestOrderPage() {
                       style={{ borderTop: "1px solid #F1F5F9" }}
                     >
                       <div>
-                        <div style={{ fontSize: "13px", fontWeight: 700, color: "#0F172A" }}>Tổng chi phí gói dịch vụ</div>
-                        <div style={{ fontSize: "11.5px", color: "#64748B" }}>{selectedTests.length} gói xét nghiệm đã đặt</div>
+                        <div style={{ fontSize: "13px", fontWeight: 700, color: "#0F172A" }}>
+                          {additionalOnlyMode
+                            ? "Phí chỉ định bổ sung cần thanh toán"
+                            : selectedExtraTests.length > 0
+                              ? "Phí phụ thu phát sinh (Gửi QR ngay)"
+                              : "Tổng chi phí gói dịch vụ"}
+                        </div>
+                        <div style={{ fontSize: "11.5px", color: "#64748B" }}>
+                          {additionalOnlyMode
+                            ? `${selectedExtraTests.length} gói xét nghiệm bổ sung`
+                            : selectedExtraTests.length > 0
+                              ? `Gói gốc ${totalAmount.toLocaleString("vi-VN")} đ đã đặt + ${selectedExtraTests.length} gói thêm`
+                              : `${selectedTests.length} gói xét nghiệm đã đặt`}
+                        </div>
                       </div>
                       <div
                         className="font-monospace"
-                        style={{ fontSize: "20px", fontWeight: 800, color: "#1E60E6", letterSpacing: "-0.02em" }}
+                        style={{
+                          fontSize: "20px",
+                          fontWeight: 800,
+                          color: additionalOnlyMode || selectedExtraTests.length > 0 ? "#D97706" : "#1E60E6",
+                          letterSpacing: "-0.02em",
+                        }}
                       >
-                        {totalAmount.toLocaleString("vi-VN")} đ
+                        {(additionalOnlyMode || selectedExtraTests.length > 0 ? extraAmount : totalAmount).toLocaleString("vi-VN")} đ
                       </div>
                     </div>
                   </div>
@@ -2023,33 +2368,45 @@ export default function CreateTestOrderPage() {
 
           {!dispatchedOrderResult && (
             <div className="d-flex align-items-center gap-2">
-              <BsButton
-                variant="outline-secondary"
-                size="sm"
-                className="rounded-pill px-3.5 fw-semibold d-inline-flex align-items-center gap-1.5"
-                disabled={submitting || selectedTests.length === 0}
-                onClick={() => handleDispatchToLab(true)}
-              >
-                <Save size={14} /> Lưu Bản Nháp
-              </BsButton>
+              {!additionalOnlyMode && (
+                <BsButton
+                  variant="outline-secondary"
+                  size="sm"
+                  className="rounded-pill px-3.5 fw-semibold d-inline-flex align-items-center gap-1.5"
+                  disabled={submitting || selectedTests.length === 0}
+                  onClick={() => handleDispatchToLab(true)}
+                >
+                  <Save size={14} /> Lưu Bản Nháp
+                </BsButton>
+              )}
 
               <BsButton
                 variant="primary"
                 size="sm"
                 className="rounded-pill px-4 py-1.5 fw-bold text-white d-inline-flex align-items-center gap-2"
                 style={{ backgroundColor: "#1E60E6", borderColor: "#1E60E6" }}
-                disabled={submitting || selectedTests.length === 0 || !bpValid}
+                disabled={
+                  submitting ||
+                  (additionalOnlyMode ? selectedExtraTests.length === 0 : selectedTests.length === 0) ||
+                  !bpValid
+                }
                 onClick={() => handleDispatchToLab(false)}
               >
                 {submitting ? (
                   <>
                     <Spinner animation="border" size="sm" />
-                    <span>Đang chuyển xuống Lab...</span>
+                    <span>{additionalOnlyMode ? "Đang gửi chỉ định bổ sung..." : "Đang chuyển xuống Lab..."}</span>
                   </>
                 ) : (
                   <>
                     <Send size={14} />
-                    <span>Ký &amp; Chuyển Xuống Phòng Lab</span>
+                    <span>
+                      {additionalOnlyMode
+                        ? "Phát Hành Chỉ Định Bổ Sung & Gửi QR"
+                        : selectedExtraTests.length > 0
+                          ? "Chuyển Lab & Gửi QR Phụ Thu"
+                          : "Ký & Chuyển Xuống Phòng Lab"}
+                    </span>
                   </>
                 )}
               </BsButton>

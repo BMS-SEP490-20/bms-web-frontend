@@ -663,87 +663,6 @@ export default function DoctorSchedulePage() {
 
       )}
 
-      {viewMode === 'table' && (
-        <div className="bms-filter-bar mb-3">
-          <div className="bms-search-input-pill">
-            <Search className="bms-search-icon" size="1em" />
-            <input
-              type="text"
-              placeholder="Tìm tên nhân sự, mã nhân viên, phòng trực..."
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-            />
-            {keyword && (
-              <button
-                type="button"
-                className="bms-search-clear"
-                onClick={() => setKeyword('')}
-                title="Xóa tìm kiếm"
-              >
-                <LucideX size={12} />
-              </button>
-            )}
-          </div>
-
-          <Form.Select
-            size="sm"
-            value={shiftTypeFilter}
-            onChange={(e) => { setShiftTypeFilter(e.target.value); setPage(1); }}
-            style={{ width: 'auto' }}
-          >
-            <option value="">Tất cả ca trực</option>
-            <option value="Morning">Ca Sáng (07:00 - 11:30)</option>
-            <option value="Afternoon">Ca Chiều (13:00 - 17:00)</option>
-            <option value="Evening">Ca Tối (17:00 - 21:00)</option>
-            <option value="FullDay">Cả Ngày (07:00 - 17:00)</option>
-          </Form.Select>
-
-          <Form.Select
-            size="sm"
-            value={statusFilter}
-            onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-            style={{ width: 'auto' }}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="Approved">Đã duyệt</option>
-            <option value="Scheduled">Đã lên lịch</option>
-            <option value="Active">Đang trực</option>
-            <option value="Pending">Chờ duyệt</option>
-            <option value="Completed">Hoàn thành</option>
-            <option value="Cancelled">Đã huỷ</option>
-          </Form.Select>
-
-          <Form.Control
-            type="date"
-            size="sm"
-            value={fromDate}
-            onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
-            style={{ width: 'auto' }}
-            title="Từ ngày"
-          />
-
-          <Form.Control
-            type="date"
-            size="sm"
-            value={toDate}
-            onChange={(e) => { setToDate(e.target.value); setPage(1); }}
-            style={{ width: 'auto' }}
-            title="Đến ngày"
-          />
-
-          <Button variant="outline-primary" size="sm" className="rounded-pill px-3 text-nowrap" onClick={filterToday}>
-            Hôm nay
-          </Button>
-          <Button variant="outline-secondary" size="sm" className="rounded-pill px-3 text-nowrap" onClick={resetFilters}>
-            Đặt lại
-          </Button>
-
-          <span className="bms-filter-meta">
-            <strong>{myRoleShifts.length}</strong> ca trực
-          </span>
-        </div>
-      )}
-
       <div className="bms-table-standalone-section">
 
         <div className="bms-table-standalone-header">
@@ -790,6 +709,87 @@ export default function DoctorSchedulePage() {
             </div>
           </div>
         </div>
+
+        {viewMode === 'table' && (
+          <div className="bms-filter-bar border-0 border-bottom rounded-0 mb-0" style={{ boxShadow: 'none' }}>
+            <div className="bms-search-input-pill">
+              <Search className="bms-search-icon" size="1em" />
+              <input
+                type="text"
+                placeholder="Tìm tên nhân sự, mã nhân viên, phòng trực..."
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+              />
+              {keyword && (
+                <button
+                  type="button"
+                  className="bms-search-clear"
+                  onClick={() => setKeyword('')}
+                  title="Xóa tìm kiếm"
+                >
+                  <LucideX size={12} />
+                </button>
+              )}
+            </div>
+
+            <Form.Select
+              size="sm"
+              value={shiftTypeFilter}
+              onChange={(e) => { setShiftTypeFilter(e.target.value); setPage(1); }}
+              style={{ width: 'auto' }}
+            >
+              <option value="">Tất cả ca trực</option>
+              <option value="Morning">Ca Sáng (07:00 - 11:30)</option>
+              <option value="Afternoon">Ca Chiều (13:00 - 17:00)</option>
+              <option value="Evening">Ca Tối (17:00 - 21:00)</option>
+              <option value="FullDay">Cả Ngày (07:00 - 17:00)</option>
+            </Form.Select>
+
+            <Form.Select
+              size="sm"
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+              style={{ width: 'auto' }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="Approved">Đã duyệt</option>
+              <option value="Scheduled">Đã lên lịch</option>
+              <option value="Active">Đang trực</option>
+              <option value="Pending">Chờ duyệt</option>
+              <option value="Completed">Hoàn thành</option>
+              <option value="Cancelled">Đã huỷ</option>
+            </Form.Select>
+
+            <Form.Control
+              type="date"
+              size="sm"
+              value={fromDate}
+              onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
+              style={{ width: 'auto' }}
+              title="Từ ngày"
+            />
+
+            <Form.Control
+              type="date"
+              size="sm"
+              value={toDate}
+              onChange={(e) => { setToDate(e.target.value); setPage(1); }}
+              style={{ width: 'auto' }}
+              title="Đến ngày"
+            />
+
+            <Button variant="outline-primary" size="sm" className="rounded-pill px-3 text-nowrap" onClick={filterToday}>
+              Hôm nay
+            </Button>
+            <Button variant="outline-secondary" size="sm" className="rounded-pill px-3 text-nowrap" onClick={resetFilters}>
+              Đặt lại
+            </Button>
+
+            <span className="bms-filter-meta">
+              <strong>{myRoleShifts.length}</strong> ca trực
+            </span>
+          </div>
+        )}
 
         {viewMode === 'timetable' ? (
           <div className="p-3 bg-white">

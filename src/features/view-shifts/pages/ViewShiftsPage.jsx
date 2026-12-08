@@ -315,58 +315,6 @@ export function ViewShiftsPage() {
 
       )}
 
-      {viewMode === 'table' && (
-        <div className="bms-filter-bar mb-3">
-          <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 w-100">
-            <div className="d-flex align-items-center gap-2 flex-nowrap">
-              <span className="small text-muted fw-semibold text-nowrap">Từ ngày:</span>
-              <input
-                type="date"
-                className="form-control form-control-sm"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                style={{ width: '140px', borderRadius: '9999px', height: '36px' }}
-              />
-              <span className="small text-muted fw-semibold text-nowrap">Đến ngày:</span>
-              <input
-                type="date"
-                className="form-control form-control-sm"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                style={{ width: '140px', borderRadius: '9999px', height: '36px' }}
-              />
-            </div>
-
-            <div className="btn-group shadow-sm" role="group" style={{ borderRadius: '9999px', overflow: 'hidden' }}>
-              <button
-                type="button"
-                className={`btn btn-sm ${filter === 'all' ? 'btn-primary text-white' : 'btn-outline-secondary'}`}
-                onClick={() => setFilter('all')}
-                style={{ padding: '6px 14px', fontWeight: 600, fontSize: '13px' }}
-              >
-                Tất cả ({sourceShifts.length})
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${filter === 'active' ? 'btn-primary text-white' : 'btn-outline-secondary'}`}
-                onClick={() => setFilter('active')}
-                style={{ padding: '6px 14px', fontWeight: 600, fontSize: '13px' }}
-              >
-                Đang hiệu lực ({activeCount})
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${filter === 'unused' ? 'btn-primary text-white' : 'btn-outline-secondary'}`}
-                onClick={() => setFilter('unused')}
-                style={{ padding: '6px 14px', fontWeight: 600, fontSize: '13px' }}
-              >
-                Chưa tiếp nhận ({unassigned})
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="bms-table-standalone-section mb-4">
         <div className="bms-table-standalone-header">
           <div>
@@ -400,6 +348,58 @@ export function ViewShiftsPage() {
             </div>
           </div>
         </div>
+
+        {viewMode === 'table' && (
+          <div className="px-3 py-2 border-bottom bg-light">
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 w-100">
+              <div className="d-flex align-items-center gap-2 flex-nowrap">
+                <span className="small text-muted fw-semibold text-nowrap">Từ ngày:</span>
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                  style={{ width: '140px', borderRadius: '9999px', height: '36px' }}
+                />
+                <span className="small text-muted fw-semibold text-nowrap">Đến ngày:</span>
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  style={{ width: '140px', borderRadius: '9999px', height: '36px' }}
+                />
+              </div>
+
+              <div className="btn-group shadow-sm" role="group" style={{ borderRadius: '9999px', overflow: 'hidden' }}>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${filter === 'all' ? 'btn-primary text-white' : 'btn-outline-secondary'}`}
+                  onClick={() => setFilter('all')}
+                  style={{ padding: '6px 14px', fontWeight: 600, fontSize: '13px' }}
+                >
+                  Tất cả ({sourceShifts.length})
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${filter === 'active' ? 'btn-primary text-white' : 'btn-outline-secondary'}`}
+                  onClick={() => setFilter('active')}
+                  style={{ padding: '6px 14px', fontWeight: 600, fontSize: '13px' }}
+                >
+                  Đang hiệu lực ({activeCount})
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${filter === 'unused' ? 'btn-primary text-white' : 'btn-outline-secondary'}`}
+                  onClick={() => setFilter('unused')}
+                  style={{ padding: '6px 14px', fontWeight: 600, fontSize: '13px' }}
+                >
+                  Chưa tiếp nhận ({unassigned})
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="bms-table-standalone-body">
           {viewMode === 'timetable' ? (

@@ -8,6 +8,7 @@ import { useRegisterWalkIn } from '../hooks/useRegisterWalkIn';
 import { walkInApi } from '../api/walkInApi';
 import { queueApi } from '../../reception/api/queueApi';
 import { PosThermalModal } from '../../../shared/components/PosThermalSlip';
+import { DateOfBirthPickerModal, formatIsoToDisplay } from '../components/DateOfBirthPickerModal';
 
 const emptyForm = {
   fullName: '',
@@ -30,6 +31,7 @@ export function RegisterWalkInPage({ onSuccess }) {
   const { register, loading, error, result, reset } = useRegisterWalkIn();
 
   const [form, setForm] = useState(emptyForm);
+  const [showDobModal, setShowDobModal] = useState(false);
   const [lookupStatus, setLookupStatus] = useState('idle');
   const [lookupMsg, setLookupMsg] = useState(null);
   const [existingPatient, setExistingPatient] = useState(null);
@@ -380,6 +382,9 @@ export function RegisterWalkInPage({ onSuccess }) {
         identityNumber: res.identityNumber || payload.identityNumber,
         gender: res.gender || payload.gender,
         dateOfBirth: res.dateOfBirth || payload.dateOfBirth,
+        address: res.address || payload.address || '',
+        bloodType: res.bloodType || payload.bloodType || '',
+        notes: receptionNotes.trim(),
         priority: res.priority || payload.priority,
         portalUsername: res.portalUsername || '',
         temporaryPassword: res.temporaryPassword || '',
@@ -445,184 +450,226 @@ export function RegisterWalkInPage({ onSuccess }) {
 
   if (activePatientData || result) {
     const pt = activePatientData || result;
+    const renderVal = (val, extraClass = 'text-dark fw-semibold') => {
+      if (val === null || val === undefined || String(val).trim() === '') {
+        return <span className="fst-italic fw-normal" style={{ color: '#94A3B8' }}>Trống</span>;
+      }
+      return <span className={extraClass}>{val}</span>;
+    };
+    const genderLabel =
+      pt.gender === 'Male' || pt.gender === 'Nam'
+        ? 'Nam'
+        : pt.gender === 'Female' || pt.gender === 'Nữ'
+          ? 'Nữ'
+          : pt.gender;
+    const dobDisplay = formatIsoToDisplay(pt.dateOfBirth) || pt.dateOfBirth;
+
     return (
-      <div className="walkin-page container-fluid py-4" style={{ background: '#f8fafc', minHeight: '100vh' }}>
-        <div className="container" style={{ maxWidth: 860 }}>
-          <Card className="border-0 shadow-sm rounded-4 overflow-hidden mb-4 bg-white">
+      <div className="walkin-page container-fluid py-3" style={{ background: '#f1f5f9', minHeight: 'calc(100vh - 64px)' }}>
+        <div className="mx-auto" style={{ maxWidth: 480 }}>
+          <Card
+            className="border-0 shadow rounded-4 overflow-hidden bg-white"
+            style={{ borderRadius: '22px' }}
+          >
+            {/* Mobile-style Compact Header */}
             <div
-              className="p-4 text-white d-flex align-items-center justify-content-between"
-              style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)' }}
+              className="px-3 py-3 text-white d-flex align-items-center justify-content-between"
+              style={{ background: 'linear-gradient(135deg, #059669 0%, #0D9488 100%)' }}
             >
-              <div className="d-flex align-items-center gap-3">
+              <div className="d-flex align-items-center gap-2">
                 <div
-                  className="rounded-circle d-flex align-items-center justify-content-center bg-white text-success shadow-sm"
-                  style={{ width: 48, height: 48, fontSize: '24px' }}
+                  className="rounded-circle d-flex align-items-center justify-content-center bg-white text-success shadow-sm flex-shrink-0"
+                  style={{ width: 38, height: 38, fontSize: '20px' }}
                 >
-                  <CheckCircle2  size="1em"/>
+                  <CheckCircle2 size="1em" />
                 </div>
                 <div>
-                  <h4 className="fw-bold mb-1 text-white">
-                    {pt.isExisting ? 'Xác Nhận Tiếp Đón Khách Vãng Lai' : 'Tiếp Nhận & Đăng Ký Hồ Sơ Thành Công'}
-                  </h4>
-                  <p className="mb-0 text-white-50 small">
-                    Hồ sơ hợp lệ
-                  </p>
+                  <div className="fw-bold text-white" style={{ fontSize: '1rem', lineHeight: 1.2 }}>
+                    {pt.isExisting ? 'Xác Nhận Tiếp Đón Thành Công' : 'Đăng Ký Hồ Sơ Thành Công'}
+                  </div>
+                  <div className="text-white-50" style={{ fontSize: '11.5px' }}>
+                    Thẻ hồ sơ tiếp nhận điện tử • BMS Health
+                  </div>
                 </div>
               </div>
-              <Badge bg="light" text="dark" className="px-3 py-2 fs-6 rounded-pill">
-                {pt.priority === 'HIGH' ? '🔥 Luồng Ưu Tiên' : '✅ Luồng Tiêu Chuẩn'}
+              <Badge
+                bg="light"
+                text="dark"
+                className="px-2.5 py-1.5 rounded-pill fw-semibold"
+                style={{ fontSize: '11px' }}
+              >
+                {pt.priority === 'HIGH' ? '🔥 Ưu Tiên' : '✅ Tiêu Chuẩn'}
               </Badge>
             </div>
 
-            <Card.Body className="p-4">
+            <Card.Body className="p-3 d-flex flex-column gap-2.5">
+              {/* Patient Identity Summary Strip */}
+              <div
+                className="px-3 py-2.5 rounded-3 d-flex align-items-center justify-content-between"
+                style={{ background: '#F8FAFC', border: '1px solid #E2E8F0' }}
+              >
+                <div className="overflow-hidden">
+                  <div className="text-muted" style={{ fontSize: '11px' }}>Họ và tên bệnh nhân</div>
+                  <div className="fw-bold text-dark text-truncate" style={{ fontSize: '1rem' }}>
+                    {renderVal(pt.fullName, 'text-dark fw-bold')}
+                  </div>
+                </div>
+                <div className="text-end flex-shrink-0 ms-2">
+                  <div className="text-muted" style={{ fontSize: '11px' }}>Mã bệnh nhân</div>
+                  <div className="fw-bold text-primary font-monospace" style={{ fontSize: '0.95rem' }}>
+                    {renderVal(pt.patientId, 'text-primary fw-bold font-monospace')}
+                  </div>
+                </div>
+              </div>
 
-              <div className="p-3 bg-light rounded-4 mb-4 border">
-                <Row className="g-3">
-                  <Col md={6}>
-                    <div className="text-muted small">Mã định danh bệnh nhân:</div>
-                    <div className="fs-5 fw-bold text-primary font-monospace">{pt.patientId}</div>
+              {/* Compact 2-Column Mobile Grid Details */}
+              <div
+                className="px-3 py-2.5 rounded-3"
+                style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', fontSize: '12.5px' }}
+              >
+                <Row className="g-2">
+                  <Col xs={6}>
+                    <div className="text-muted" style={{ fontSize: '11px' }}>Số CCCD / VNeID</div>
+                    <div className="font-monospace">{renderVal(pt.identityNumber)}</div>
                   </Col>
-                  <Col md={6}>
-                    <div className="text-muted small">Họ và tên bệnh nhân:</div>
-                    <div className="fs-5 fw-bold text-dark">{pt.fullName}</div>
+                  <Col xs={6}>
+                    <div className="text-muted" style={{ fontSize: '11px' }}>Số điện thoại</div>
+                    <div>{renderVal(pt.phone)}</div>
                   </Col>
-                  <Col md={4}>
-                    <div className="text-muted small">Số điện thoại liên hệ:</div>
-                    <div className="fw-semibold text-dark">{pt.phone || 'Chưa cung cấp'}</div>
+                  <Col xs={6}>
+                    <div className="text-muted" style={{ fontSize: '11px' }}>Ngày sinh</div>
+                    <div>{renderVal(dobDisplay)}</div>
                   </Col>
-                  <Col md={4}>
-                    <div className="text-muted small">Số CCCD / VNeID:</div>
-                    <div className="fw-semibold text-dark font-monospace">{pt.identityNumber}</div>
+                  <Col xs={6}>
+                    <div className="text-muted" style={{ fontSize: '11px' }}>Giới tính / Nhóm máu</div>
+                    <div>
+                      {renderVal(genderLabel)} <span className="text-muted">•</span> {renderVal(pt.bloodType)}
+                    </div>
                   </Col>
-                  <Col md={4}>
-                    <div className="text-muted small">Phân loại tiếp nhận:</div>
-                    <span className="badge bg-primary">Khách vãng lai (Tại quầy)</span>
+                  <Col xs={6}>
+                    <div className="text-muted" style={{ fontSize: '11px' }}>Email nhận kết quả</div>
+                    <div className="text-truncate">{renderVal(pt.email)}</div>
+                  </Col>
+                  <Col xs={6}>
+                    <div className="text-muted" style={{ fontSize: '11px' }}>Địa chỉ</div>
+                    <div className="text-truncate">{renderVal(pt.address)}</div>
+                  </Col>
+                  <Col xs={12}>
+                    <div className="text-muted" style={{ fontSize: '11px' }}>Ghi chú lâm sàng</div>
+                    <div className="text-truncate">{renderVal(pt.notes)}</div>
                   </Col>
                 </Row>
               </div>
 
+              {/* Portal Credentials Compact Box */}
               {pt.portalUsername && (
                 <div
-                  className="p-3 rounded-4 mb-4"
-                  style={{ background: '#eff6ff', border: '1px solid #93c5fd' }}
+                  className="px-3 py-2 rounded-3"
+                  style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: '12px' }}
                 >
-                  <div className="fw-bold text-primary small mb-2">
-                    🔐 Tài Khoản Cổng Bệnh Nhân Tra Cứu Kết Quả Trực Tuyến
+                  <div className="fw-bold text-primary mb-1" style={{ fontSize: '11.5px' }}>
+                    🔐 Tài khoản tra cứu kết quả trực tuyến
                   </div>
-                  <Row className="g-2 align-items-center">
-                    <Col md={6}>
-                      <div className="text-muted small">Tên đăng nhập (hoặc Email):</div>
-                      <div className="fw-bold font-monospace text-dark">
-                        {pt.portalUsername}
-                        {pt.email ? <span className="text-muted fw-normal"> / {pt.email}</span> : null}
-                      </div>
-                    </Col>
-                    <Col md={6}>
-                      <div className="text-muted small">Mật khẩu tạm thời:</div>
-                      <div className="fw-bold font-monospace text-primary fs-6">
-                        {pt.temporaryPassword || '(Dùng tài khoản hiện có)'}
-                      </div>
-                    </Col>
-                  </Row>
-                  <div className="text-muted small mt-2">
-                    {pt.accountAutoCreated
-                      ? (pt.email
-                          ? 'Hệ thống đã tự động gửi thông tin đăng nhập về email của người bệnh. Lễ tân có thể ghi/in kèm phiếu K80 để bệnh nhân tra cứu kết quả sau khi có.'
-                          : 'Lễ tân vui lòng cung cấp thông tin đăng nhập trên (hoặc in phiếu K80) để bệnh nhân đăng nhập xem kết quả xét nghiệm.')
-                      : 'Hồ sơ đã được liên kết với tài khoản bệnh nhân hiện có theo email đăng ký.'}
+                  <div className="d-flex justify-content-between align-items-center gap-2">
+                    <div className="text-truncate">
+                      <span className="text-muted">TK: </span>
+                      <span className="fw-bold font-monospace text-dark">{pt.portalUsername}</span>
+                    </div>
+                    <div className="flex-shrink-0">
+                      <span className="text-muted">MK: </span>
+                      <span className="fw-bold font-monospace text-primary">
+                        {pt.temporaryPassword || '(Tài khoản cũ)'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}
 
+              {/* Queue Ticket Compact Action */}
               {issuedTicket ? (
                 <div
-                  className="p-4 text-center rounded-4 mb-4"
-                  style={{ background: '#f0fdf4', border: '2px solid #86efac' }}
-                >
-                  <div className="text-success fw-bold small text-uppercase letter-spacing-1">
-                    <CheckCircle2 className="me-1"  size="1em"/> ĐÃ CẤP SỐ THỨ TỰ LẤY MẪU MÁU
-                  </div>
-                  <div
-                    style={{ fontSize: '3.6rem', fontWeight: '900', color: '#059669', lineHeight: 1.1, margin: '8px 0' }}
-                  >
-                    {issuedTicket.ticketNumber}
-                  </div>
-                  <div className="fw-semibold text-dark fs-6 mb-2">
-                    <DoorOpen className="me-1 text-primary"  size="1em"/> Phòng Lấy Mẫu Máu 101 (Tầng 1 - Trạm lấy mẫu trung tâm)
-                  </div>
-                  <p className="text-muted small mb-3">
-                    Người bệnh đã được đưa vào hàng đợi điện tử. Dữ liệu đồng bộ tự động với màn hình gọi số của Kỹ thuật viên.
-                  </p>
-                  <div className="d-flex justify-content-center gap-2 flex-wrap">
-                    <Button
-                      variant="success"
-                      className="rounded-pill px-4 fw-bold shadow-sm"
-                      onClick={() => setShowK80Modal(true)}
-                    >
-                      <Printer className="me-2"  size="1em"/> In Phiếu Tiếp Đón K80
-                    </Button>
-                    <Button
-                      variant="outline-primary"
-                      className="rounded-pill px-4 fw-semibold"
-                      onClick={() => navigate('/reception/queue')}
-                    >
-                      <Monitor className="me-2"  size="1em"/> Bảng Điều Phối Hàng Đợi
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div
-                  className="p-4 rounded-4 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3"
-                  style={{ background: '#eff6ff', border: '1px solid #bfdbfe' }}
+                  className="px-3 py-2.5 rounded-3 d-flex align-items-center justify-content-between"
+                  style={{ background: '#ECFDF5', border: '1.5px solid #6EE7B7' }}
                 >
                   <div>
-                    <h6 className="fw-bold text-primary mb-1">
-                      <LucideTicket className="me-2"  size="1em"/> Bước tiếp theo: Cấp số thứ tự lấy mẫu
-                    </h6>
-                    <p className="text-muted small mb-0">
-                      Đưa người bệnh vào luồng lấy mẫu máu tại <strong>Phòng Lấy Mẫu 101</strong> và in phiếu K80 điều hướng.
-                    </p>
+                    <div className="text-success fw-bold" style={{ fontSize: '11px' }}>
+                      ✅ ĐÃ CẤP STT LẤY MẪU
+                    </div>
+                    <div className="fw-black text-success" style={{ fontSize: '1.75rem', lineHeight: 1.1 }}>
+                      {issuedTicket.ticketNumber}
+                    </div>
+                    <div className="text-muted" style={{ fontSize: '11px' }}>Phòng Lấy Mẫu 101</div>
                   </div>
                   <Button
-                    variant="primary"
-                    className="rounded-pill px-4 py-2 fw-bold shadow-sm"
-                    style={{ backgroundColor: '#1E60E6', borderColor: '#1E60E6' }}
-                    onClick={handleIssueWalkInTicket}
-                    disabled={isIssuingTicket}
+                    variant="success"
+                    size="sm"
+                    className="rounded-pill px-3 py-2 fw-bold shadow-sm"
+                    onClick={() => setShowK80Modal(true)}
                   >
-                    {isIssuingTicket ? (
-                      <>
-                        <Spinner animation="border" size="sm" className="me-2" /> Đang cấp số...
-                      </>
-                    ) : (
-                      <>
-                        <LucideTicket className="me-2"  size="1em"/> Cấp STT Lấy Mẫu Ngay
-                      </>
-                    )}
+                    <Printer className="me-1" size={14} /> In Phiếu K80
                   </Button>
                 </div>
+              ) : (
+                <Button
+                  variant="primary"
+                  className="w-100 rounded-pill py-2 fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2"
+                  style={{ backgroundColor: '#1E60E6', borderColor: '#1E60E6' }}
+                  onClick={handleIssueWalkInTicket}
+                  disabled={isIssuingTicket}
+                >
+                  {isIssuingTicket ? (
+                    <>
+                      <Spinner animation="border" size="sm" /> Đang cấp số thứ tự...
+                    </>
+                  ) : (
+                    <>
+                      <LucideTicket size={16} /> Cấp STT Lấy Mẫu Ngay (Phòng 101)
+                    </>
+                  )}
+                </Button>
               )}
 
-              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
-                <Button variant="outline-secondary" className="rounded-pill px-3" onClick={handleResetAll}>
-                  <Undo2 className="me-1"  size="1em"/> Tiếp nhận người bệnh tiếp theo
+              {/* Compact Bottom Navigation */}
+              <div className="d-flex gap-2 pt-1">
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  className="rounded-pill flex-fill fw-semibold"
+                  onClick={handleResetAll}
+                >
+                  <Undo2 className="me-1" size={13} /> Tiếp nhận mới
                 </Button>
-                <div className="d-flex gap-2 flex-wrap">
-                  <Button
-                    variant="success"
-                    className="rounded-pill px-3 fw-semibold"
-                    onClick={() => navigate(`/appointments/book?patientId=${encodeURIComponent(pt.patientId)}`)}
-                  >
-                    <Calendar className="me-1" size="1em"/> Tạo Lịch Hẹn &amp; Chọn Gói XN
-                  </Button>
-                  <Button
-                    variant="outline-primary"
-                    className="rounded-pill px-3 fw-semibold"
-                    onClick={() => navigate('/reception/queue')}
-                  >
-                    <Monitor className="me-1" size="1em"/> Bảng Điều Phối Hàng Đợi
-                  </Button>
-                </div>
+                <Button
+                  variant="success"
+                  size="sm"
+                  className="rounded-pill flex-fill fw-semibold"
+                  onClick={() =>
+                    navigate(`/appointments/book?patientId=${encodeURIComponent(pt.patientId)}`, {
+                      state: {
+                        lockedPatient: {
+                          id: pt.patientId,
+                          patientCode: pt.patientId,
+                          fullName: pt.fullName,
+                          phone: pt.phone,
+                          phoneNumber: pt.phone,
+                          identityNumber: pt.identityNumber,
+                          healthInsuranceNumber: pt.healthInsuranceNumber || '',
+                        },
+                      },
+                    })
+                  }
+                >
+                  <Calendar className="me-1" size={13} /> Đặt lịch &amp; Gói XN
+                </Button>
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  className="rounded-pill px-3 fw-semibold"
+                  onClick={() => navigate('/reception/queue')}
+                  title="Bảng Điều Phối Hàng Đợi"
+                >
+                  <Monitor size={14} />
+                </Button>
               </div>
             </Card.Body>
           </Card>
@@ -945,19 +992,33 @@ export function RegisterWalkInPage({ onSuccess }) {
                       <Form.Label className="text-muted small mb-1">
                         Ngày sinh <span className="text-danger">*</span>
                       </Form.Label>
-                      <Form.Control
-                        type="date"
-                        required
-                        max={todayStr}
-                        value={form.dateOfBirth}
-                        onChange={(e) => set('dateOfBirth', e.target.value)}
-                        onBlur={(e) => handleBlur('dateOfBirth', e.target.value)}
-                        isInvalid={!!fieldErrors.dateOfBirth}
+                      <button
+                        type="button"
+                        onClick={() => setShowDobModal(true)}
+                        className={`form-control d-flex align-items-center justify-content-between text-start bg-white ${
+                          fieldErrors.dateOfBirth ? 'is-invalid' : ''
+                        }`}
                         style={{ minHeight: 44 }}
+                      >
+                        <span className={form.dateOfBirth ? 'text-dark fw-medium' : 'text-muted'}>
+                          {form.dateOfBirth ? formatIsoToDisplay(form.dateOfBirth) : '-- chọn ngày tháng năm --'}
+                        </span>
+                        <Calendar size={16} className="text-muted flex-shrink-0 ms-2" />
+                      </button>
+                      {fieldErrors.dateOfBirth && (
+                        <div className="invalid-feedback d-block">
+                          {fieldErrors.dateOfBirth}
+                        </div>
+                      )}
+                      <DateOfBirthPickerModal
+                        show={showDobModal}
+                        value={form.dateOfBirth}
+                        onHide={() => setShowDobModal(false)}
+                        onConfirm={(isoDate) => {
+                          set('dateOfBirth', isoDate);
+                          handleBlur('dateOfBirth', isoDate);
+                        }}
                       />
-                      <Form.Control.Feedback type="invalid">
-                        {fieldErrors.dateOfBirth}
-                      </Form.Control.Feedback>
                     </Col>
 
                     <Col md={6}>
@@ -1043,28 +1104,59 @@ export function RegisterWalkInPage({ onSuccess }) {
                   <h6 className="fw-bold text-primary mb-3 d-flex align-items-center gap-2">
                     <ShieldCheck size="1em"/> 2. Sàng Lọc Trước Lấy Mẫu
                   </h6>
-                  <div className="bg-light p-3 rounded-3 mb-3">
+                  <div
+                    className="p-3 rounded-3 mb-3 d-flex flex-column gap-2"
+                    style={{ background: '#F8FAFC', border: '1px solid #CBD5E1' }}
+                  >
                     {[
                       ['identity', 'Đối chiếu thông tin người bệnh trùng khớp giấy tờ tùy thân CCCD / VNeID'],
                       ['fasting', 'Người bệnh đã nhịn ăn đúng yêu cầu 8–12 giờ trước khi lấy máu (đường huyết, mỡ máu)'],
                       ['meds', 'Ghi nhận tiền sử dùng thuốc (đặc biệt thuốc chống đông máu Heparin, Aspirin hoặc tiểu đường)'],
                       ['consent', 'Người bệnh đồng thuận tự nguyện thực hiện quy trình lấy mẫu xét nghiệm y khoa'],
-                    ].map(([key, label]) => (
-                      <Form.Check
-                        key={key}
-                        type="checkbox"
-                        id={`check-${key}`}
-                        className="mb-2"
-                        label={<span className="small text-dark">{label}{(key === 'identity' || key === 'consent') ? ' *' : ''}</span>}
-                        checked={checks[key]}
-                        onChange={(e) => {
-                          setChecks((c) => ({ ...c, [key]: e.target.checked }));
-                          setCheckError(null);
-                        }}
-                      />
-                    ))}
+                    ].map(([key, label]) => {
+                      const checked = Boolean(checks[key]);
+                      return (
+                        <label
+                          key={key}
+                          htmlFor={`check-${key}`}
+                          className="d-flex align-items-center gap-2.5 p-2.5 rounded-3 m-0"
+                          style={{
+                            cursor: 'pointer',
+                            backgroundColor: checked ? '#ECFDF5' : '#FFFFFF',
+                            border: checked ? '1.5px solid #10B981' : '1.5px solid #CBD5E1',
+                            transition: 'all 0.15s ease',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            id={`check-${key}`}
+                            checked={checked}
+                            onChange={(e) => {
+                              setChecks((c) => ({ ...c, [key]: e.target.checked }));
+                              setCheckError(null);
+                            }}
+                            style={{
+                              width: 19,
+                              height: 19,
+                              accentColor: '#059669',
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                              outline: checked ? 'none' : '1.5px solid #64748B',
+                              outlineOffset: '-1px',
+                              borderRadius: '4px',
+                            }}
+                          />
+                          <span className={`small ${checked ? 'text-success fw-semibold' : 'text-dark'}`}>
+                            {label}
+                            {(key === 'identity' || key === 'consent') && (
+                              <span className="text-danger fw-bold ms-1">*</span>
+                            )}
+                          </span>
+                        </label>
+                      );
+                    })}
                     {checkError && (
-                      <div className="small text-danger mt-2">{checkError}</div>
+                      <div className="small text-danger fw-semibold mt-1">{checkError}</div>
                     )}
                   </div>
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Calendar, Clock, Stethoscope, Hospital as LucideHospital, CheckCircle2, TestTube2, Info, ArrowRight, CalendarCheck, IdCard, Phone, FileHeart, MapPin, FileText, AlertTriangle, Search } from 'lucide-react';
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { Calendar, Clock, Stethoscope, Hospital as LucideHospital, CheckCircle2, TestTube2, Info, ArrowRight, CalendarCheck, IdCard, Phone, FileHeart, MapPin, FileText, AlertTriangle, Search, Lock } from 'lucide-react';
+import PriceExceptionBadge from '../../../shared/components/PriceExceptionBadge';
 import '../appointment.css';
 import api from '../../../config/api';
 import { useBookAppointment } from '../hooks/useBookAppointment';
@@ -68,11 +69,14 @@ export function BookAppointmentPage({
   packages: propPackages = [],
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
 
   const storedUser = useMemo(() => getStoredUser(), []);
   const isReceptionist = useMemo(() => resolveRoleId(storedUser) === ROLES.RECEPTIONIST, [storedUser]);
-  const preselectedPatientId = searchParams.get('patientId') || initialPatientId || '';
+  const lockedPatientFromState = location.state?.lockedPatient || null;
+  const preselectedPatientId = searchParams.get('patientId') || lockedPatientFromState?.patientCode || lockedPatientFromState?.id || initialPatientId || '';
+  const isPatientLocked = isReceptionist && Boolean(lockedPatientFromState || preselectedPatientId);
   const preselectedPkgId = searchParams.get('packageId') || searchParams.get('id') || '';
   const preselectedName = searchParams.get('packageName') || '';
   const hasPreselectedFromUrl = Boolean(preselectedPkgId || preselectedName);
@@ -111,14 +115,20 @@ export function BookAppointmentPage({
 
   const [patientInfo, setPatientInfo] = useState(() => (
     isReceptionist
-      ? { name: '', phone: '', identityCard: '', patientId: preselectedPatientId, insuranceNumber: '' }
+      ? {
+        name: lockedPatientFromState?.fullName || '',
+        phone: lockedPatientFromState?.phoneNumber || lockedPatientFromState?.phone || '',
+        identityCard: lockedPatientFromState?.identityNumber || '',
+        patientId: lockedPatientFromState?.id || lockedPatientFromState?.patientCode || preselectedPatientId,
+        insuranceNumber: lockedPatientFromState?.healthInsuranceNumber || ''
+      }
       : {
-          name: storedUser?.fullName || '',
-          phone: storedUser?.phone || storedUser?.phoneNumber || '',
-          identityCard: storedUser?.identityCard || storedUser?.identityNumber || storedUser?.idCard || '',
-          patientId: storedUser?.patientId || storedUser?.id || initialPatientId || '',
-          insuranceNumber: storedUser?.healthInsuranceNumber || ''
-        }
+        name: storedUser?.fullName || '',
+        phone: storedUser?.phone || storedUser?.phoneNumber || '',
+        identityCard: storedUser?.identityCard || storedUser?.identityNumber || storedUser?.idCard || '',
+        patientId: storedUser?.patientId || storedUser?.id || initialPatientId || '',
+        insuranceNumber: storedUser?.healthInsuranceNumber || ''
+      }
   ));
   const [patientOptions, setPatientOptions] = useState([]);
   const [patientSearch, setPatientSearch] = useState('');
@@ -143,6 +153,8 @@ export function BookAppointmentPage({
   const [allSlots, setAllSlots] = useState([]);
   const [slotTime, setSlotTime] = useState('07:00');
   const [loadingSlots, setLoadingSlots] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('TRANSFER');
+  const [cashConfirming, setCashConfirming] = useState(false);
   const [notes, setNotes] = useState('');
   const [patientProfile, setPatientProfile] = useState(null);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -159,6 +171,16 @@ export function BookAppointmentPage({
           if (!isMounted) return;
           setPatientOptions(list);
 
+          if (lockedPatientFromState && isMounted) {
+            setPatientProfile((prev) => prev || lockedPatientFromState);
+            setPatientInfo({
+              name: lockedPatientFromState.fullName || '',
+              phone: lockedPatientFromState.phoneNumber || lockedPatientFromState.phone || '',
+              identityCard: lockedPatientFromState.identityNumber || '',
+              patientId: lockedPatientFromState.id || lockedPatientFromState.patientCode || preselectedPatientId,
+              insuranceNumber: lockedPatientFromState.healthInsuranceNumber || ''
+            });
+          }
           if (preselectedPatientId) {
             const needle = preselectedPatientId.trim().toLowerCase();
             let matched = list.find((p) =>
@@ -349,21 +371,21 @@ export function BookAppointmentPage({
           const criteria =
             rawTests.length > 0
               ? rawTests
-                  .map((t) => {
-                    const tCode = String(typeof t === 'string' ? t : (t.code || t.Code || '')).trim().toUpperCase();
-                    if (!tCode) return null;
-                    const tName = typeof t === 'string' ? tCode : (t.name || t.Name || tCode);
-                    const metaCrit = catalogCritByCode.get(tCode);
-                    return {
-                      criterionId: metaCrit?.criterionId || tCode,
-                      code: tCode,
-                      name: tName,
-                      unit: metaCrit?.unit || '',
-                      referenceRange: metaCrit?.referenceRange || null,
-                      sampleType: typeof t === 'object' ? (t.sampleType || t.SampleType || '') : ''
-                    };
-                  })
-                  .filter(Boolean)
+                .map((t) => {
+                  const tCode = String(typeof t === 'string' ? t : (t.code || t.Code || '')).trim().toUpperCase();
+                  if (!tCode) return null;
+                  const tName = typeof t === 'string' ? tCode : (t.name || t.Name || tCode);
+                  const metaCrit = catalogCritByCode.get(tCode);
+                  return {
+                    criterionId: metaCrit?.criterionId || tCode,
+                    code: tCode,
+                    name: tName,
+                    unit: metaCrit?.unit || '',
+                    referenceRange: metaCrit?.referenceRange || null,
+                    sampleType: typeof t === 'object' ? (t.sampleType || t.SampleType || '') : ''
+                  };
+                })
+                .filter(Boolean)
               : catalogCriteria;
 
           const basePrice = Number(sp.price ?? sp.Price ?? 0);
@@ -371,7 +393,8 @@ export function BookAppointmentPage({
           const hasDiscount =
             discountRaw !== null &&
             discountRaw !== undefined &&
-            Number(discountRaw) >= 0 &&
+            discountRaw !== '' &&
+            Number(discountRaw) > 0 &&
             Number(discountRaw) < basePrice;
           const effectivePrice = hasDiscount ? Number(discountRaw) : basePrice;
 
@@ -718,59 +741,168 @@ export function BookAppointmentPage({
       if (parsed && !Number.isNaN(parsed.getTime())) return parsed.toLocaleDateString('vi-VN');
       return raw || date;
     })();
-    const pay = () => {
-      navigate(`/payments/checkout?appointmentId=${result.appointmentId}&code=${result.appointmentCode}&amount=${pkgPrice}&pkgName=${encodeURIComponent(pkgName)}`);
+    const pay = async () => {
+      if (paymentMethod === 'CASH') {
+        setCashConfirming(true);
+        try {
+          await api.post(`/payments/sepay/simulate/${encodeURIComponent(result.appointmentId)}`);
+        } catch {
+        } finally {
+          setCashConfirming(false);
+        }
+        navigate('/appointments', {
+          state: {
+            cashBookedCode: result.appointmentCode || '',
+            cashPaid: true,
+          },
+        });
+        return;
+      }
+      navigate(`/payments/checkout?appointmentId=${result.appointmentId}&code=${result.appointmentCode}&amount=${pkgPrice}&pkgName=${encodeURIComponent(pkgName)}&method=TRANSFER`);
     };
 
     return (
-      <div className="bms-pay-sheet">
-        <header>
-          <h1>Phiếu giữ chỗ</h1>
-          <p>Đặt lịch thành công</p>
-          <strong>{result.appointmentCode}</strong>
-        </header>
-
-        <dl>
-          {patientInfo.name && (
-            <div>
-              <dt>Bệnh nhân</dt>
-              <dd>{patientInfo.name} ({patientInfo.patientId})</dd>
+      <div className="py-4 px-3" style={{ backgroundColor: '#F8FAFC', minHeight: 'calc(100vh - 80px)' }}>
+        <div
+          className="bms-pay-sheet mx-auto bg-white"
+          style={{
+            maxWidth: '640px',
+            borderRadius: '20px',
+            border: '1px solid #E2E8F0',
+            boxShadow: '0 8px 28px rgba(15, 23, 42, 0.06)',
+            padding: '26px 28px',
+          }}
+        >
+          <header className="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-3 mb-3 border-bottom">
+            <div className="d-flex align-items-center gap-2.5">
+              <div
+                className="d-flex align-items-center justify-content-center rounded-circle flex-shrink-0"
+                style={{ width: 40, height: 40, backgroundColor: '#ECFDF5', color: '#059669' }}
+              >
+                <CheckCircle2 size={22} />
+              </div>
+              <div>
+                <h1 className="mb-0 fw-bold" style={{ fontSize: '18px', color: '#0F172A' }}>Phiếu giữ chỗ</h1>
+                <p className="mb-0 small fw-semibold" style={{ color: '#059669' }}>Đặt lịch thành công</p>
+              </div>
             </div>
-          )}
-          <div>
-            <dt>Gói xét nghiệm</dt>
-            <dd>{pkgName}</dd>
-          </div>
-          <div>
-            <dt>Ngày khám</dt>
-            <dd>{visitDate}</dd>
-          </div>
-          <div>
-            <dt>Giờ lấy mẫu</dt>
-            <dd>{result.slotTime}</dd>
-          </div>
-          <div>
-            <dt>Bác sĩ</dt>
-            <dd>{activeShiftData?.doctorName || 'Chưa có bác sĩ trực'}</dd>
-          </div>
-          <div>
-            <dt>Phòng</dt>
-            <dd>{roomLine}</dd>
-          </div>
-          <div className="is-amount">
-            <dt>Số tiền</dt>
-            <dd>{new Intl.NumberFormat('vi-VN').format(pkgPrice)} đ</dd>
-          </div>
-        </dl>
+            <span
+              className="badge font-monospace px-3 py-2 rounded-pill"
+              style={{ backgroundColor: '#EEF4FD', color: '#1E60E6', fontSize: '13px', fontWeight: 700 }}
+            >
+              {result.appointmentCode}
+            </span>
+          </header>
 
-        <p className="bms-pay-note">Chỗ được giữ 15 phút. Thanh toán để xác nhận lịch và nhận mã check-in.</p>
+          <dl className="rounded-3 p-3 mb-3" style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+            {patientInfo.name && (
+              <div>
+                <dt>Bệnh nhân</dt>
+                <dd className="fw-semibold text-dark">{patientInfo.name} ({patientInfo.patientId})</dd>
+              </div>
+            )}
+            <div>
+              <dt>Gói xét nghiệm</dt>
+              <dd className="fw-semibold text-dark">{pkgName}</dd>
+            </div>
+            <div>
+              <dt>Ngày khám</dt>
+              <dd>{visitDate}</dd>
+            </div>
+            <div>
+              <dt>Giờ lấy mẫu</dt>
+              <dd className="fw-semibold text-primary">{result.slotTime}</dd>
+            </div>
+            <div>
+              <dt>Bác sĩ</dt>
+              <dd>{activeShiftData?.doctorName || 'Chưa có bác sĩ trực'}</dd>
+            </div>
+            <div>
+              <dt>Phòng</dt>
+              <dd>{roomLine}</dd>
+            </div>
+            <div className="is-amount pt-3 mt-2 border-top d-flex flex-column align-items-start">
+              <dt className="border-0 pb-0 mb-1">Số tiền</dt>
+              <dd className="w-100 border-0 pt-0 mb-0 text-start">
+                <div
+                  className="fw-bold lh-1"
+                  style={{ fontSize: '30px', color: '#1E60E6' }}
+                >
+                  {new Intl.NumberFormat('vi-VN').format(pkgPrice)} đ
+                </div>
+                <PriceExceptionBadge price={pkgPrice} className="mt-2" />
+              </dd>
+            </div>
+          </dl>
 
-        <button type="button" className="bms-pay-submit" onClick={pay}>Thanh toán chuyển khoản</button>
-        <div className="bms-pay-links">
-          <button type="button" onClick={() => navigate('/appointments')}>
-            {isReceptionist ? 'Xem sổ lịch hẹn' : 'Xem lịch của tôi'}
+          <div className="mb-3">
+            <div className="small fw-bold text-dark mb-2">Chọn phương thức thanh toán</div>
+            <div className="row g-2">
+              <div className="col-sm-6">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('CASH')}
+                  className="w-100 p-2.5 rounded-3 text-start d-flex align-items-center gap-2.5"
+                  style={{
+                    cursor: 'pointer',
+                    border: paymentMethod === 'CASH' ? '2px solid #059669' : '1.5px solid #E2E8F0',
+                    backgroundColor: paymentMethod === 'CASH' ? '#ECFDF5' : '#FFFFFF',
+                  }}
+                >
+                  <div className="flex-grow-1">
+                    <div className="fw-bold" style={{ fontSize: '14px', color: paymentMethod === 'CASH' ? '#065F46' : '#0F172A' }}>
+                      Thu tiền tại quầy
+                    </div>
+                    <div style={{ fontSize: '11px', color: paymentMethod === 'CASH' ? '#047857' : '#64748B' }}>
+                      Thu trực tiếp &amp; về Sổ lịch hẹn ngay
+                    </div>
+                  </div>
+                </button>
+              </div>
+              <div className="col-sm-6">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('TRANSFER')}
+                  className="w-100 p-2.5 rounded-3 text-start d-flex align-items-center gap-2.5"
+                  style={{
+                    cursor: 'pointer',
+                    border: paymentMethod === 'TRANSFER' ? '2px solid #1E60E6' : '1.5px solid #E2E8F0',
+                    backgroundColor: paymentMethod === 'TRANSFER' ? '#EEF4FD' : '#FFFFFF',
+                  }}
+                >
+                  <div className="flex-grow-1">
+                    <div className="fw-bold" style={{ fontSize: '14px', color: paymentMethod === 'TRANSFER' ? '#1E40AF' : '#0F172A' }}>
+                      Chuyển khoản (VietQR)
+                    </div>
+                    <div style={{ fontSize: '11px', color: paymentMethod === 'TRANSFER' ? '#1D4ED8' : '#64748B' }}>
+                      Mở mã QR chuyển khoản ngân hàng
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p className="bms-pay-note mb-3">
+            {paymentMethod === 'CASH'
+              ? 'Xác nhận thu tiền mặt tại quầy và chuyển thẳng về Sổ lịch hẹn khám.'
+              : 'Chỗ được giữ 15 phút. Thanh toán chuyển khoản để xác nhận lịch và nhận mã check-in.'}
+          </p>
+
+          <button
+            type="button"
+            className="bms-pay-submit rounded-pill fw-bold"
+            disabled={cashConfirming}
+            onClick={pay}
+          >
+            {cashConfirming ? 'Đang xác nhận...' : 'THANH TOÁN'}
           </button>
-          <button type="button" onClick={() => (isReceptionist ? reset() : navigate('/services'))}>Đặt lịch khác</button>
+          <div className="bms-pay-links mt-2">
+            <button type="button" onClick={() => navigate('/appointments')}>
+              {isReceptionist ? 'Xem sổ lịch hẹn' : 'Xem lịch của tôi'}
+            </button>
+            <button type="button" onClick={() => (isReceptionist ? reset() : navigate('/services'))}>Đặt lịch khác</button>
+          </div>
         </div>
       </div>
     );
@@ -806,8 +938,17 @@ export function BookAppointmentPage({
               )}
 
               <section className="bms-book-patient">
-                <h2>{isReceptionist ? '1. Chọn Bệnh Nhân Tạo Lịch Hẹn (CSDL)' : 'Thông tin bệnh nhân'}</h2>
-                {isReceptionist && (
+                <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                  <h2 className="mb-0">
+                    {isReceptionist ? '1. Chọn Bệnh Nhân Tạo Lịch Hẹn (CSDL)' : 'Thông tin bệnh nhân'}
+                  </h2>
+                  {isPatientLocked && (
+                    <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1" style={{ fontSize: '11px' }}>
+                      <Lock size={11} /> Đã khóa theo hồ sơ khách vãng lai vừa đăng ký
+                    </span>
+                  )}
+                </div>
+                {isReceptionist && !isPatientLocked && (
                   <div className="mb-3">
                     <div className="row g-2 mb-2">
                       <div className="col-md-5">
@@ -845,6 +986,9 @@ export function BookAppointmentPage({
                   </div>
                 )}
                 <dl>
+                  {isPatientLocked && (
+                    <div><dt>Mã bệnh nhân</dt><dd className="font-monospace text-primary fw-bold">{patientInfo.patientId || preselectedPatientId || '—'}</dd></div>
+                  )}
                   <div><dt>Họ tên</dt><dd>{patientInfo.name || '—'}</dd></div>
                   <div><dt>Điện thoại</dt><dd>{patientInfo.phone || '—'}</dd></div>
                   <div><dt>CCCD</dt><dd>{patientInfo.identityCard || '—'}</dd></div>
@@ -875,106 +1019,107 @@ export function BookAppointmentPage({
                     </div>
                   </div>
                   <div className="card-body p-2">
-                  {isReceptionist && (
-                    <div className="row g-2 px-1 pt-1 pb-2 mb-2 border-bottom">
-                      <div className="col-md-7">
-                        <div className="input-group input-group-sm">
-                          <span className="input-group-text bg-white text-muted border-end-0">
-                            <Search size={12} />
-                          </span>
-                          <input
-                            type="text"
-                            className="form-control form-control-sm border-start-0"
-                            placeholder="Tìm theo mã gói, tên gói hoặc mã chỉ số (WBC, GLU, HBA1C...)"
-                            value={packageSearch}
-                            onChange={(e) => setPackageSearch(e.target.value)}
-                          />
+                    {isReceptionist && (
+                      <div className="row g-2 px-1 pt-1 pb-2 mb-2 border-bottom">
+                        <div className="col-md-7">
+                          <div className="input-group input-group-sm">
+                            <span className="input-group-text bg-white text-muted border-end-0">
+                              <Search size={12} />
+                            </span>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm border-start-0"
+                              placeholder="Tìm theo mã gói, tên gói hoặc mã chỉ số (WBC, GLU, HBA1C...)"
+                              value={packageSearch}
+                              onChange={(e) => setPackageSearch(e.target.value)}
+                            />
+                          </div>
+                        </div>
+                        <div className="col-md-5">
+                          <select
+                            className="form-select form-select-sm"
+                            value={packageCategoryFilter}
+                            onChange={(e) => setPackageCategoryFilter(e.target.value)}
+                          >
+                            <option value="ALL">Tất cả chuyên khoa ({packages.length})</option>
+                            {packageCategories.map((cat) => (
+                              <option key={cat} value={cat}>{cat}</option>
+                            ))}
+                          </select>
                         </div>
                       </div>
-                      <div className="col-md-5">
-                        <select
-                          className="form-select form-select-sm"
-                          value={packageCategoryFilter}
-                          onChange={(e) => setPackageCategoryFilter(e.target.value)}
-                        >
-                          <option value="ALL">Tất cả chuyên khoa ({packages.length})</option>
-                          {packageCategories.map((cat) => (
-                            <option key={cat} value={cat}>{cat}</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  )}
+                    )}
 
-                  {packagesLoading ? (
-                    <div className="text-center text-muted small py-4">
-                      <span className="spinner-border spinner-border-sm text-primary me-2" role="status" />
-                      Đang tải danh mục gói xét nghiệm &amp; bảng giá...
-                    </div>
-                  ) : filteredPackages.length === 0 ? (
-                    <div className="text-center text-muted small py-4">
-                      Không tìm thấy gói xét nghiệm nào phù hợp với bộ lọc.
-                    </div>
-                  ) : (
-                    <div className="bms-pkg-list" role="listbox" aria-label="Chọn gói xét nghiệm">
-                      {filteredPackages.map((pkg) => {
-                        const isSelected = pkg.packageId === selectedPackageId;
-                        return (
-                          <button
-                            key={pkg.packageId}
-                            type="button"
-                            role="option"
-                            data-package-id={pkg.packageId}
-                            aria-selected={isSelected}
-                            className={`bms-pkg-item${isSelected ? ' is-selected' : ''}`}
-                            onClick={() => setSelectedPackageId(pkg.packageId)}
-                          >
-                            <span className="bms-pkg-icon">
-                              <BmsPackageIcon name={packageIconKey(pkg)} size={40} />
-                            </span>
-                            <span className="bms-pkg-copy">
-                              <span className="bms-pkg-name d-flex align-items-center flex-wrap gap-1">
-                                {pkg.packageCode && (
-                                  <span
-                                    className="badge bg-light text-primary border font-monospace"
-                                    style={{ fontSize: '10.5px', fontWeight: 700 }}
-                                  >
-                                    {pkg.packageCode}
+                    {packagesLoading ? (
+                      <div className="text-center text-muted small py-4">
+                        <span className="spinner-border spinner-border-sm text-primary me-2" role="status" />
+                        Đang tải danh mục gói xét nghiệm &amp; bảng giá...
+                      </div>
+                    ) : filteredPackages.length === 0 ? (
+                      <div className="text-center text-muted small py-4">
+                        Không tìm thấy gói xét nghiệm nào phù hợp với bộ lọc.
+                      </div>
+                    ) : (
+                      <div className="bms-pkg-list" role="listbox" aria-label="Chọn gói xét nghiệm">
+                        {filteredPackages.map((pkg) => {
+                          const isSelected = pkg.packageId === selectedPackageId;
+                          return (
+                            <button
+                              key={pkg.packageId}
+                              type="button"
+                              role="option"
+                              data-package-id={pkg.packageId}
+                              aria-selected={isSelected}
+                              className={`bms-pkg-item${isSelected ? ' is-selected' : ''}`}
+                              onClick={() => setSelectedPackageId(pkg.packageId)}
+                            >
+                              <span className="bms-pkg-icon">
+                                <BmsPackageIcon name={packageIconKey(pkg)} size={40} />
+                              </span>
+                              <span className="bms-pkg-copy">
+                                <span className="bms-pkg-name d-flex align-items-center flex-wrap gap-1">
+                                  {pkg.packageCode && (
+                                    <span
+                                      className="badge bg-light text-primary border font-monospace"
+                                      style={{ fontSize: '10.5px', fontWeight: 700 }}
+                                    >
+                                      {pkg.packageCode}
+                                    </span>
+                                  )}
+                                  <span>{pkg.packageName}</span>
+                                </span>
+                                {Array.isArray(pkg.criteria) && pkg.criteria.length > 0 ? (
+                                  <span className="bms-pkg-note">
+                                    {pkg.criteria.length} chỉ số: {pkg.criteria.map((c) => c.code || c.name).filter(Boolean).join(', ')}
+                                  </span>
+                                ) : pkg.fastingRule ? (
+                                  <span className="bms-pkg-note">{pkg.fastingRule}</span>
+                                ) : pkg.description ? (
+                                  <span className="bms-pkg-note">{pkg.description}</span>
+                                ) : null}
+                              </span>
+                              <span className="bms-pkg-price text-end">
+                                <span className="d-block">
+                                  {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pkg.price || 0)}
+                                </span>
+                                <PriceExceptionBadge price={pkg.price} className="mt-1" style={{ fontSize: '10px' }} />
+                                {pkg.originalPrice && (
+                                  <small className="d-block text-muted text-decoration-line-through fw-normal" style={{ fontSize: '11px' }}>
+                                    {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pkg.originalPrice)}
+                                  </small>
+                                )}
+                                {isSelected && (
+                                  <span className="bms-pkg-selected-tag">
+                                    <CheckCircle2 size={12} />
+                                    Đã chọn
                                   </span>
                                 )}
-                                <span>{pkg.packageName}</span>
                               </span>
-                              {Array.isArray(pkg.criteria) && pkg.criteria.length > 0 ? (
-                                <span className="bms-pkg-note">
-                                  {pkg.criteria.length} chỉ số: {pkg.criteria.map((c) => c.code || c.name).filter(Boolean).join(', ')}
-                                </span>
-                              ) : pkg.fastingRule ? (
-                                <span className="bms-pkg-note">{pkg.fastingRule}</span>
-                              ) : pkg.description ? (
-                                <span className="bms-pkg-note">{pkg.description}</span>
-                              ) : null}
-                            </span>
-                            <span className="bms-pkg-price text-end">
-                              <span className="d-block">
-                                {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pkg.price || 0)}
-                              </span>
-                              {pkg.originalPrice && (
-                                <small className="d-block text-muted text-decoration-line-through fw-normal" style={{ fontSize: '11px' }}>
-                                  {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pkg.originalPrice)}
-                                </small>
-                              )}
-                              {isSelected && (
-                                <span className="bms-pkg-selected-tag">
-                                  <CheckCircle2 size={12} />
-                                  Đã chọn
-                                </span>
-                              )}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -985,76 +1130,76 @@ export function BookAppointmentPage({
                 </div>
                 <div className="card-body p-3">
                   <div className="bms-book-when">
-                  <div className="bms-book-cal">
-                    <div className="bms-book-cal-head">
-                      <button
-                        type="button"
-                        aria-label="Tháng trước"
-                        onClick={() => setCalendarCursor((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}
-                      >
-                        ‹
-                      </button>
-                      <strong>
-                        Tháng {calendarCursor.getMonth() + 1}, {calendarCursor.getFullYear()}
-                      </strong>
-                      <button
-                        type="button"
-                        aria-label="Tháng sau"
-                        onClick={() => setCalendarCursor((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
-                      >
-                        ›
-                      </button>
+                    <div className="bms-book-cal">
+                      <div className="bms-book-cal-head">
+                        <button
+                          type="button"
+                          aria-label="Tháng trước"
+                          onClick={() => setCalendarCursor((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}
+                        >
+                          ‹
+                        </button>
+                        <strong>
+                          Tháng {calendarCursor.getMonth() + 1}, {calendarCursor.getFullYear()}
+                        </strong>
+                        <button
+                          type="button"
+                          aria-label="Tháng sau"
+                          onClick={() => setCalendarCursor((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
+                        >
+                          ›
+                        </button>
+                      </div>
+                      <div className="bms-book-cal-week">
+                        {WEEKDAYS.map((label) => <span key={label}>{label}</span>)}
+                      </div>
+                      <div className="bms-book-cal-grid">
+                        {monthCells(calendarCursor).map((cell, index) => {
+                          if (!cell) return <span key={`empty-${index}`} />;
+                          const key = toDateKey(cell);
+                          const today = toDateKey(new Date());
+                          const disabled = key < today;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              disabled={disabled}
+                              className={key === date ? 'is-selected' : ''}
+                              onClick={() => setDate(key)}
+                            >
+                              {cell.getDate()}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div className="bms-book-cal-week">
-                      {WEEKDAYS.map((label) => <span key={label}>{label}</span>)}
-                    </div>
-                    <div className="bms-book-cal-grid">
-                      {monthCells(calendarCursor).map((cell, index) => {
-                        if (!cell) return <span key={`empty-${index}`} />;
-                        const key = toDateKey(cell);
-                        const today = toDateKey(new Date());
-                        const disabled = key < today;
+
+                    <div className="bms-book-shifts">
+                      {SHIFT_DEFINITIONS.map((shift) => {
+                        const shiftCount = availableShifts.filter(
+                          (s) => (s.shiftType || '').toLowerCase() === shift.id.toLowerCase()
+                        ).length;
                         return (
                           <button
-                            key={key}
+                            key={shift.id}
                             type="button"
-                            disabled={disabled}
-                            className={key === date ? 'is-selected' : ''}
-                            onClick={() => setDate(key)}
+                            className={`is-${shift.id.toLowerCase()}${selectedShiftId === shift.id ? ' is-selected' : ''}`}
+                            onClick={() => setSelectedShiftId(shift.id)}
                           >
-                            {cell.getDate()}
+                            <strong>{shift.name}</strong>
+                            <span>{shift.timeRange}</span>
+                            <span style={{ fontSize: '11px', marginTop: '2px', color: selectedShiftId === shift.id ? 'rgba(255,255,255,0.92)' : (shiftCount > 0 ? '#047857' : '#94a3b8') }}>
+                              {loadingShifts ? '...' : shiftCount > 0 ? `${shiftCount} BS trực` : 'Chưa có ca trực'}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  <div className="bms-book-shifts">
-                    {SHIFT_DEFINITIONS.map((shift) => {
-                      const shiftCount = availableShifts.filter(
-                        (s) => (s.shiftType || '').toLowerCase() === shift.id.toLowerCase()
-                      ).length;
-                      return (
-                        <button
-                          key={shift.id}
-                          type="button"
-                          className={`is-${shift.id.toLowerCase()}${selectedShiftId === shift.id ? ' is-selected' : ''}`}
-                          onClick={() => setSelectedShiftId(shift.id)}
-                        >
-                          <strong>{shift.name}</strong>
-                          <span>{shift.timeRange}</span>
-                          <span style={{ fontSize: '11px', marginTop: '2px', color: selectedShiftId === shift.id ? 'rgba(255,255,255,0.92)' : (shiftCount > 0 ? '#047857' : '#94a3b8') }}>
-                            {loadingShifts ? '...' : shiftCount > 0 ? `${shiftCount} BS trực` : 'Chưa có ca trực'}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  </div>
-
                   {showFastingWarning && (
                     <div className="alert alert-warning border-0 rounded-3 p-2.5 my-3 d-flex align-items-start gap-2 text-dark" style={{ backgroundColor: '#fef3c7', fontSize: '12.5px' }}>
-                      <Info className="text-warning mt-0.5 flex-shrink-0"  size="1em"/>
+                      <Info className="text-warning mt-0.5 flex-shrink-0" size="1em" />
                       <div>
                         <strong>Dặn dò lâm sàng:</strong> Gói xét nghiệm này có chỉ định nhịn ăn 8 – 12 giờ. Nếu chọn ca Chiều hoặc Tối, quý khách vui lòng đảm bảo đã nhịn ăn đủ thời gian, hoặc khuyến nghị chuyển sang <strong>Ca Sáng</strong> để kết quả đạt độ chính xác tối đa.
                       </div>
@@ -1064,7 +1209,7 @@ export function BookAppointmentPage({
                   {(!activeShiftData || shiftSlots.length === 0) && (
                     <div className="alert alert-warning border rounded-3 p-3 my-3" style={{ backgroundColor: '#fffbeb', borderColor: '#fde68a' }}>
                       <div className="d-flex align-items-center gap-2 fw-bold text-dark small mb-1">
-                        <AlertTriangle className="text-warning flex-shrink-0"  size="1em"/>
+                        <AlertTriangle className="text-warning flex-shrink-0" size="1em" />
                         <span>
                           {!activeShiftData
                             ? `Ca ${selectedShiftId === 'Morning' ? 'Sáng' : selectedShiftId === 'Afternoon' ? 'Chiều' : 'Tối'} ngày ${date} hiện chưa có Bác sĩ chuyên khoa ${selectedPackage?.category || ''} trực tiếp nhận.`
@@ -1117,7 +1262,7 @@ export function BookAppointmentPage({
                       </span>
                     ) : !activeShiftData ? (
                       <div className="py-2 text-muted small d-flex align-items-center gap-2">
-                        <AlertTriangle className="text-warning flex-shrink-0"  size="1em"/>
+                        <AlertTriangle className="text-warning flex-shrink-0" size="1em" />
                         <span>Ca này hiện chưa có Bác sĩ chuyên khoa {selectedPackage?.category || ''} trực tiếp nhận. Quý khách vui lòng chọn ca khác hoặc ngày khác.</span>
                       </div>
                     ) : (
@@ -1127,7 +1272,7 @@ export function BookAppointmentPage({
                           <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
                             <strong className="text-dark mb-0">{activeShiftData.doctorName || 'Bác sĩ Phụ trách'}</strong>
                             <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-0.5" style={{ fontSize: '11px', borderRadius: '999px' }}>
-                              <CheckCircle2 className="me-1"  size="1em"/> Lịch trực thực tế
+                              <CheckCircle2 className="me-1" size="1em" /> Lịch trực thực tế
                             </span>
                           </div>
                           <span className="text-primary fw-medium" style={{ fontSize: '12.5px' }}>
@@ -1182,7 +1327,7 @@ export function BookAppointmentPage({
 
               {(validationError || error) && (
                 <div className="alert alert-danger border rounded-3 p-3 mb-3 d-flex align-items-center gap-2 text-dark small" style={{ backgroundColor: '#fef2f2', borderColor: '#fecaca' }}>
-                  <AlertTriangle className="text-danger flex-shrink-0"  size="1em"/>
+                  <AlertTriangle className="text-danger flex-shrink-0" size="1em" />
                   <span>{validationError || error}</span>
                 </div>
               )}
@@ -1216,178 +1361,179 @@ export function BookAppointmentPage({
                 </div>
                 <div className="card-body">
                   <div style={{ padding: '6px 8px' }}>
-                  {packagesLoading && !selectedPackage ? (
-                    <div className="small text-muted py-3 d-flex align-items-center gap-2">
-                      <span className="spinner-border spinner-border-sm text-primary" role="status" />
-                      <span>Đang tải thông tin gói xét nghiệm...</span>
-                    </div>
-                  ) : selectedPackage ? (
-                    <div style={{ paddingBottom: '20px', marginBottom: '20px', borderBottom: '1px solid #E2E8F0' }}>
-
-                      <div className="d-flex align-items-start gap-3">
-                        <span className="bms-pkg-icon flex-shrink-0" style={{ width: '42px', height: '42px' }}>
-                          <BmsPackageIcon name={packageIconKey(selectedPackage)} size={42} />
-                        </span>
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div className="d-flex align-items-center flex-wrap gap-2 mb-1">
-                            {selectedPackage.packageCode && (
-                              <span className="badge bg-primary-subtle text-primary font-monospace" style={{ fontSize: '11.5px', fontWeight: 700 }}>
-                                {selectedPackage.packageCode}
-                              </span>
-                            )}
-                            {selectedPackage.category && (
-                              <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--ink-secondary)' }}>
-                                {selectedPackage.category}
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ color: 'var(--ink)', fontSize: '16.5px', fontWeight: 750, lineHeight: 1.38, letterSpacing: '-0.015em', marginTop: '4px' }}>
-                            {selectedPackage.packageName}
-                          </div>
-                        </div>
+                    {packagesLoading && !selectedPackage ? (
+                      <div className="small text-muted py-3 d-flex align-items-center gap-2">
+                        <span className="spinner-border spinner-border-sm text-primary" role="status" />
+                        <span>Đang tải thông tin gói xét nghiệm...</span>
                       </div>
+                    ) : selectedPackage ? (
+                      <div style={{ paddingBottom: '20px', marginBottom: '20px', borderBottom: '1px solid #E2E8F0' }}>
 
-                      {selectedPackage.description && (
-                        <p className="mb-0" style={{ marginTop: '14px', color: 'var(--ink-secondary)', fontSize: '13px', lineHeight: 1.65 }}>
-                          {selectedPackage.description}
-                        </p>
-                      )}
-
-                      {selectedPackage.targetAudience && (
-                        <div style={{ marginTop: '10px', fontSize: '12.5px', color: 'var(--ink-secondary)', lineHeight: 1.6 }}>
-                          <span style={{ fontWeight: 650, color: 'var(--ink)' }}>Đối tượng:</span> {selectedPackage.targetAudience}
-                        </div>
-                      )}
-
-                      {(selectedPackage.sampleTube || selectedPackage.tat || selectedPackage.fastingRule) && (
-                        <div
-                          style={{
-                            marginTop: '16px',
-                            padding: '14px 16px',
-                            backgroundColor: 'var(--bg-page)',
-                            borderRadius: 'var(--r-md)'
-                          }}
-                        >
-                          {(selectedPackage.sampleTube || selectedPackage.tat) && (
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px 16px' }}>
-                              {selectedPackage.sampleTube && (
-                                <div className="bms-field" style={{ gap: '3px' }}>
-                                  <span className="bms-field-label" style={{ fontSize: '11.5px' }}>Ống lấy mẫu</span>
-                                  <span className="bms-field-value" style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--ink)' }}>
-                                    {selectedPackage.sampleTube}
-                                    {selectedPackage.sampleVolumeMl ? ` (${selectedPackage.sampleVolumeMl} ml)` : ''}
-                                  </span>
-                                </div>
+                        <div className="d-flex align-items-start gap-3">
+                          <span className="bms-pkg-icon flex-shrink-0" style={{ width: '42px', height: '42px' }}>
+                            <BmsPackageIcon name={packageIconKey(selectedPackage)} size={42} />
+                          </span>
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div className="d-flex align-items-center flex-wrap gap-2 mb-1">
+                              {selectedPackage.packageCode && (
+                                <span className="badge bg-primary-subtle text-primary font-monospace" style={{ fontSize: '11.5px', fontWeight: 700 }}>
+                                  {selectedPackage.packageCode}
+                                </span>
                               )}
-                              {selectedPackage.tat && (
-                                <div className="bms-field" style={{ gap: '3px' }}>
-                                  <span className="bms-field-label" style={{ fontSize: '11.5px' }}>Trả kết quả</span>
-                                  <span className="bms-field-value" style={{ fontSize: '13.5px', fontWeight: 700, color: '#047857' }}>
-                                    {selectedPackage.tat}
-                                  </span>
-                                </div>
+                              {selectedPackage.category && (
+                                <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                                  {selectedPackage.category}
+                                </span>
                               )}
                             </div>
-                          )}
-                          {selectedPackage.fastingRule && (
-                            <div
-                              className="bms-field"
-                              style={{
-                                gap: '3px',
-                                marginTop: (selectedPackage.sampleTube || selectedPackage.tat) ? '12px' : 0,
-                                paddingTop: (selectedPackage.sampleTube || selectedPackage.tat) ? '12px' : 0,
-                                borderTop: (selectedPackage.sampleTube || selectedPackage.tat) ? '1px solid #E2E8F0' : 'none'
-                              }}
-                            >
-                              <span className="bms-field-label" style={{ fontSize: '11.5px' }}>Lưu ý chuẩn bị</span>
-                              <span className="bms-field-value" style={{ fontSize: '13px', fontWeight: 550, color: 'var(--ink)', lineHeight: 1.5 }}>
-                                {selectedPackage.fastingRule}
-                              </span>
+                            <div style={{ color: 'var(--ink)', fontSize: '16.5px', fontWeight: 750, lineHeight: 1.38, letterSpacing: '-0.015em', marginTop: '4px' }}>
+                              {selectedPackage.packageName}
                             </div>
-                          )}
-                        </div>
-                      )}
-
-                      {Array.isArray(selectedPackage.criteria) && selectedPackage.criteria.length > 0 && (
-                        <div style={{ marginTop: '16px' }}>
-                          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--ink-secondary)', marginBottom: '8px' }}>
-                            Chỉ số xét nghiệm ({selectedPackage.criteria.length})
                           </div>
-                          <div className="d-flex flex-wrap" style={{ gap: '6px' }}>
-                            {selectedPackage.criteria.map((c, idx) => (
-                              <span
-                                key={`${c.code || c.name}-${idx}`}
+                        </div>
+
+                        {selectedPackage.description && (
+                          <p className="mb-0" style={{ marginTop: '14px', color: 'var(--ink-secondary)', fontSize: '13px', lineHeight: 1.65 }}>
+                            {selectedPackage.description}
+                          </p>
+                        )}
+
+                        {selectedPackage.targetAudience && (
+                          <div style={{ marginTop: '10px', fontSize: '12.5px', color: 'var(--ink-secondary)', lineHeight: 1.6 }}>
+                            <span style={{ fontWeight: 650, color: 'var(--ink)' }}>Đối tượng:</span> {selectedPackage.targetAudience}
+                          </div>
+                        )}
+
+                        {(selectedPackage.sampleTube || selectedPackage.tat || selectedPackage.fastingRule) && (
+                          <div
+                            style={{
+                              marginTop: '16px',
+                              padding: '14px 16px',
+                              backgroundColor: 'var(--bg-page)',
+                              borderRadius: 'var(--r-md)'
+                            }}
+                          >
+                            {(selectedPackage.sampleTube || selectedPackage.tat) && (
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px 16px' }}>
+                                {selectedPackage.sampleTube && (
+                                  <div className="bms-field" style={{ gap: '3px' }}>
+                                    <span className="bms-field-label" style={{ fontSize: '11.5px' }}>Ống lấy mẫu</span>
+                                    <span className="bms-field-value" style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--ink)' }}>
+                                      {selectedPackage.sampleTube}
+                                      {selectedPackage.sampleVolumeMl ? ` (${selectedPackage.sampleVolumeMl} ml)` : ''}
+                                    </span>
+                                  </div>
+                                )}
+                                {selectedPackage.tat && (
+                                  <div className="bms-field" style={{ gap: '3px' }}>
+                                    <span className="bms-field-label" style={{ fontSize: '11.5px' }}>Trả kết quả</span>
+                                    <span className="bms-field-value" style={{ fontSize: '13.5px', fontWeight: 700, color: '#047857' }}>
+                                      {selectedPackage.tat}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {selectedPackage.fastingRule && (
+                              <div
+                                className="bms-field"
                                 style={{
-                                  display: 'inline-block',
-                                  padding: '4px 10px',
-                                  fontSize: '12px',
-                                  fontWeight: 600,
-                                  color: 'var(--ink)',
-                                  backgroundColor: 'var(--bg-muted)',
-                                  borderRadius: '6px'
+                                  gap: '3px',
+                                  marginTop: (selectedPackage.sampleTube || selectedPackage.tat) ? '12px' : 0,
+                                  paddingTop: (selectedPackage.sampleTube || selectedPackage.tat) ? '12px' : 0,
+                                  borderTop: (selectedPackage.sampleTube || selectedPackage.tat) ? '1px solid #E2E8F0' : 'none'
                                 }}
-                                title={c.name || c.code}
                               >
-                                {c.code || c.name}
-                              </span>
-                            ))}
+                                <span className="bms-field-label" style={{ fontSize: '11.5px' }}>Lưu ý chuẩn bị</span>
+                                <span className="bms-field-value" style={{ fontSize: '13px', fontWeight: 550, color: 'var(--ink)', lineHeight: 1.5 }}>
+                                  {selectedPackage.fastingRule}
+                                </span>
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      )}
+                        )}
 
-                      <div
-                        className="d-flex align-items-baseline justify-content-between gap-2 flex-wrap"
-                        style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid #E2E8F0' }}
-                      >
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ink-secondary)' }}>Đơn giá niêm yết</span>
+                        {Array.isArray(selectedPackage.criteria) && selectedPackage.criteria.length > 0 && (
+                          <div style={{ marginTop: '16px' }}>
+                            <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--ink-secondary)', marginBottom: '8px' }}>
+                              Chỉ số xét nghiệm ({selectedPackage.criteria.length})
+                            </div>
+                            <div className="d-flex flex-wrap" style={{ gap: '6px' }}>
+                              {selectedPackage.criteria.map((c, idx) => (
+                                <span
+                                  key={`${c.code || c.name}-${idx}`}
+                                  style={{
+                                    display: 'inline-block',
+                                    padding: '4px 10px',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    color: 'var(--ink)',
+                                    backgroundColor: 'var(--bg-muted)',
+                                    borderRadius: '6px'
+                                  }}
+                                  title={c.name || c.code}
+                                >
+                                  {c.code || c.name}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         <div
-                          className="fw-bold tabular-nums"
-                          style={{ color: 'var(--primary)', fontSize: '26px', fontWeight: 800, letterSpacing: '-0.025em', lineHeight: 1.15 }}
+                          className="d-flex align-items-baseline justify-content-between gap-2 flex-wrap"
+                          style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid #E2E8F0' }}
                         >
-                          {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(selectedPackage.price)}
-                          {selectedPackage.originalPrice && (
-                            <span className="ms-2 text-muted text-decoration-line-through fw-normal" style={{ fontSize: '13px' }}>
-                              {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(selectedPackage.originalPrice)}
-                            </span>
-                          )}
+                          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ink-secondary)' }}>Đơn giá niêm yết</span>
+                          <div
+                            className="fw-bold tabular-nums"
+                            style={{ color: 'var(--primary)', fontSize: '26px', fontWeight: 800, letterSpacing: '-0.025em', lineHeight: 1.15 }}
+                          >
+                            {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(selectedPackage.price)}
+                            {selectedPackage.originalPrice && (
+                              <span className="ms-2 text-muted text-decoration-line-through fw-normal" style={{ fontSize: '13px' }}>
+                                {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(selectedPackage.originalPrice)}
+                              </span>
+                            )}
+                          </div>
+                          <PriceExceptionBadge price={selectedPackage.price} className="mt-2" style={{ fontSize: '11px' }} />
                         </div>
                       </div>
-                    </div>
-                  ) : null}
+                    ) : null}
 
-                  <div style={{ paddingBottom: '14px', marginBottom: '14px', borderBottom: '1px solid #F1F5F9' }}>
-                    <div className="small text-muted mb-1">Thời gian &amp; Ca khám</div>
-                    <div className="fw-bold" style={{ color: 'var(--ink)', fontSize: '14.5px' }}>
-                      {selectedShiftId === 'Morning' ? 'Ca Sáng' : selectedShiftId === 'Afternoon' ? 'Ca Chiều' : 'Ca Tối'} · {slotTime || '--:--'}
+                    <div style={{ paddingBottom: '14px', marginBottom: '14px', borderBottom: '1px solid #F1F5F9' }}>
+                      <div className="small text-muted mb-1">Thời gian &amp; Ca khám</div>
+                      <div className="fw-bold" style={{ color: 'var(--ink)', fontSize: '14.5px' }}>
+                        {selectedShiftId === 'Morning' ? 'Ca Sáng' : selectedShiftId === 'Afternoon' ? 'Ca Chiều' : 'Ca Tối'} · {slotTime || '--:--'}
+                      </div>
+                      <div className="small text-muted mt-1">{date}</div>
                     </div>
-                    <div className="small text-muted mt-1">{date}</div>
-                  </div>
 
-                  <div style={{ paddingBottom: '14px', marginBottom: '14px', borderBottom: '1px solid #F1F5F9' }}>
-                    <div className="small text-muted mb-1">Bác sĩ tiếp nhận</div>
-                    <div className="fw-bold" style={{ color: 'var(--ink)', fontSize: '14px' }}>{activeShiftData?.doctorName || 'Chưa có bác sĩ trực'}</div>
-                    {activeShiftData?.specialty && (
-                      <div className="small text-muted mt-1">{activeShiftData.specialty}</div>
-                    )}
-                  </div>
-
-                  <div style={{ marginBottom: '18px' }}>
-                    <div className="small text-muted mb-1">Phòng khám &amp; Lấy mẫu</div>
-                    <div className="fw-bold" style={{ color: 'var(--ink)', fontSize: '14px' }}>{activeShiftData?.roomName || 'Chưa gán phòng'}</div>
-                    <div className="small text-muted mt-1">
-                      {[
-                        activeShiftData?.roomNumber ? `Phòng ${activeShiftData.roomNumber}` : '',
-                        activeShiftData?.floor || ''
-                      ].filter(Boolean).join(' · ')}
+                    <div style={{ paddingBottom: '14px', marginBottom: '14px', borderBottom: '1px solid #F1F5F9' }}>
+                      <div className="small text-muted mb-1">Bác sĩ tiếp nhận</div>
+                      <div className="fw-bold" style={{ color: 'var(--ink)', fontSize: '14px' }}>{activeShiftData?.doctorName || 'Chưa có bác sĩ trực'}</div>
+                      {activeShiftData?.specialty && (
+                        <div className="small text-muted mt-1">{activeShiftData.specialty}</div>
+                      )}
                     </div>
-                  </div>
 
-                  <div className="p-3" style={{ backgroundColor: 'var(--bg-page)', borderRadius: 'var(--r-md)' }}>
-                    <div className="small fw-bold text-dark mb-1">Quy định tiếp nhận</div>
-                    <div className="small text-muted" style={{ lineHeight: 1.6 }}>
-                      Quý khách vui lòng có mặt trước 10 phút. Xuất trình tin nhắn SMS hoặc mã cuộc hẹn tại quầy Lễ tân BMS để được phát số tự động vào phòng Lab.
+                    <div style={{ marginBottom: '18px' }}>
+                      <div className="small text-muted mb-1">Phòng khám &amp; Lấy mẫu</div>
+                      <div className="fw-bold" style={{ color: 'var(--ink)', fontSize: '14px' }}>{activeShiftData?.roomName || 'Chưa gán phòng'}</div>
+                      <div className="small text-muted mt-1">
+                        {[
+                          activeShiftData?.roomNumber ? `Phòng ${activeShiftData.roomNumber}` : '',
+                          activeShiftData?.floor || ''
+                        ].filter(Boolean).join(' · ')}
+                      </div>
                     </div>
-                  </div>
+
+                    <div className="p-3" style={{ backgroundColor: 'var(--bg-page)', borderRadius: 'var(--r-md)' }}>
+                      <div className="small fw-bold text-dark mb-1">Quy định tiếp nhận</div>
+                      <div className="small text-muted" style={{ lineHeight: 1.6 }}>
+                        Quý khách vui lòng có mặt trước 10 phút. Xuất trình tin nhắn SMS hoặc mã cuộc hẹn tại quầy Lễ tân BMS để được phát số tự động vào phòng Lab.
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

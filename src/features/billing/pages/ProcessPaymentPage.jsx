@@ -4,28 +4,30 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../../config/api';
+import PriceExceptionBadge from '../../../shared/components/PriceExceptionBadge';
 import './ProcessPaymentPage.css';
 
 function money(value) {
   return `${new Intl.NumberFormat('vi-VN').format(value || 0)} đ`;
 }
 
-function Invoice({ checkout, onDone, onBack, onSimulate, simulating }) {
+function Invoice({ checkout, paymentMethod, onSwitchMethod, onDone, onBack, onSimulate, simulating }) {
   const isAdditional = Boolean(checkout.isAdditionalOrder || checkout.orderNumber);
+  const isCash = paymentMethod === 'CASH';
   return (
     <section className="bms-sepay-card">
       <header className="bms-sepay-head">
         <div>
-          <p>{isAdditional ? 'Phiếu thanh toán chỉ định bổ sung' : 'Phiếu thanh toán'}</p>
+          <p>{isAdditional ? 'Hóa đơn chỉ định bổ sung' : (isCash ? 'Hóa đơn thanh toán tiền mặt tại quầy' : 'Phiếu thanh toán')}</p>
           <h1>{isAdditional ? (checkout.orderNumber || checkout.appointmentCode) : checkout.appointmentCode}</h1>
         </div>
         <span className={`bms-sepay-status${checkout.paid ? ' is-paid' : ''}`}>
           {checkout.paid ? null : <i />}
-          {checkout.paid ? 'Đã thanh toán' : 'Đang chờ thanh toán'}
+          {checkout.paid ? (isCash ? 'Đã thanh toán (Tiền mặt)' : 'Đã thanh toán') : (isCash ? 'Chờ thu tiền mặt' : 'Đang chờ thanh toán')}
         </span>
       </header>
 
-      {!checkout.paid && checkout.qrUrl ? <img src={checkout.qrUrl} alt="Mã QR chuyển khoản" /> : null}
+      {!checkout.paid && !isCash && checkout.qrUrl ? <img src={checkout.qrUrl} alt="Mã QR chuyển khoản" /> : null}
 
       <h2>{isAdditional ? 'Thông tin chỉ định bổ sung' : 'Lịch khám'}</h2>
       <dl>
@@ -37,26 +39,54 @@ function Invoice({ checkout, onDone, onBack, onSimulate, simulating }) {
         <div><dt>Phòng</dt><dd>{checkout.roomName || '—'}</dd></div>
       </dl>
 
-      <h2>Chuyển khoản</h2>
+      <h2>{isCash ? 'Thanh toán tiền mặt tại quầy' : 'Chuyển khoản'}</h2>
       <dl>
-        <div><dt>Ngân hàng</dt><dd>{checkout.bankCode || '—'}</dd></div>
-        <div><dt>Số tài khoản</dt><dd>{checkout.accountNumber || '—'}</dd></div>
-        <div><dt>Chủ tài khoản</dt><dd>{checkout.accountName || '—'}</dd></div>
-        <div><dt>Nội dung</dt><dd>{checkout.transferContent || '—'}</dd></div>
+        {!isCash && (
+          <>
+            <div><dt>Ngân hàng</dt><dd>{checkout.bankCode || '—'}</dd></div>
+            <div><dt>Số tài khoản</dt><dd>{checkout.accountNumber || '—'}</dd></div>
+            <div><dt>Chủ tài khoản</dt><dd>{checkout.accountName || '—'}</dd></div>
+            <div><dt>Nội dung</dt><dd>{checkout.transferContent || '—'}</dd></div>
+          </>
+        )}
+        {isCash && (
+          <div><dt>Hình thức</dt><dd>💵 Thu tiền mặt trực tiếp tại quầy Lễ tân</dd></div>
+        )}
         {checkout.paid ? <div><dt>Mã giao dịch</dt><dd>{checkout.transactionId || '—'}</dd></div> : null}
         {checkout.paid ? <div><dt>Thời điểm</dt><dd>{checkout.paidAt || '—'}</dd></div> : null}
-        <div className="is-amount"><dt>Số tiền</dt><dd>{money(checkout.amount)}</dd></div>
+        <div className="is-amount">
+          <dt>Số tiền</dt>
+          <dd>
+            <div>{money(checkout.amount)}</div>
+            <PriceExceptionBadge price={checkout.amount} className="mt-1" />
+          </dd>
+        </div>
       </dl>
 
-      {!checkout.paid && checkout.allowSandbox && onSimulate ? (
+      {!checkout.paid && isCash && onSimulate ? (
+        <button type="button" className="bms-sepay-done" disabled={simulating} onClick={onSimulate}>
+          {simulating ? 'Đang xác nhận...' : '💵 Xác nhận đã thu tiền mặt tại quầy'}
+        </button>
+      ) : null}
+      {!checkout.paid && !isCash && checkout.allowSandbox && onSimulate ? (
         <button type="button" className="bms-sepay-done" disabled={simulating} onClick={onSimulate}>
           {simulating ? 'Đang xác nhận...' : 'Xác nhận thanh toán Demo (Sandbox)'}
         </button>
       ) : null}
-      {checkout.paid ? (
-        <button type="button" className="bms-sepay-done" onClick={onDone}>
-          {isAdditional ? 'Theo dõi tiến trình xét nghiệm' : 'Xem lịch của tôi (Đã cấp mã QR)'}
+      {!checkout.paid && onSwitchMethod ? (
+        <button type="button" className="bms-sepay-back" onClick={onSwitchMethod}>
+          {isCash ? 'Chuyển sang thanh toán Chuyển khoản (VietQR)' : 'Chuyển sang thu Tiền mặt tại quầy'}
         </button>
+      ) : null}
+      {checkout.paid ? (
+        <>
+          <button type="button" className="bms-sepay-done" onClick={onDone}>
+            {isAdditional ? 'Theo dõi tiến trình xét nghiệm' : 'Xem sổ lịch hẹn (Đã xác nhận)'}
+          </button>
+          <button type="button" className="bms-sepay-back" onClick={() => window.print()}>
+            🖨️ In hóa đơn
+          </button>
+        </>
       ) : null}
       <button type="button" className="bms-sepay-back" onClick={onBack}>Quay lại</button>
     </section>
@@ -68,6 +98,8 @@ export default function ProcessPaymentPage() {
   const [searchParams] = useSearchParams();
   const orderId = searchParams.get('orderId') || '';
   const appointmentId = searchParams.get('appointmentId') || searchParams.get('id') || '';
+  const initialMethod = (searchParams.get('method') || 'TRANSFER').toUpperCase() === 'CASH' ? 'CASH' : 'TRANSFER';
+  const [paymentMethod, setPaymentMethod] = useState(initialMethod);
   const isOrderMode = Boolean(orderId);
   const targetId = isOrderMode ? orderId : appointmentId;
   const [checkout, setCheckout] = useState(null);
@@ -183,6 +215,8 @@ export default function ProcessPaymentPage() {
       {paidNotice ? <div className="bms-sepay-toast" role="status">Đã nhận thanh toán.</div> : null}
       <Invoice
         checkout={checkout}
+        paymentMethod={paymentMethod}
+        onSwitchMethod={() => setPaymentMethod((m) => (m === 'CASH' ? 'TRANSFER' : 'CASH'))}
         onDone={() => navigate(isOrderMode ? '/patient/tracking' : '/appointments')}
         onBack={() => navigate(-1)}
         onSimulate={handleSimulate}

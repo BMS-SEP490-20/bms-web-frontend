@@ -1128,7 +1128,7 @@ export default function CreateTestOrderPage() {
                 <th style={{ width: "20%" }}>Bệnh Nhân</th>
                 <th style={{ width: "24%" }}>Gói Đã Đặt Tại Quầy</th>
                 <th style={{ width: "21%" }}>Trạng Thái Chỉ Định</th>
-                <th className="text-end pe-3" style={{ width: "18%" }}>Thao Tác</th>
+                <th className="text-center pe-3" style={{ width: "18%" }}>Thao Tác</th>
               </tr>
             </thead>
             <tbody>
@@ -1256,10 +1256,10 @@ export default function CreateTestOrderPage() {
                         )}
                       </td>
 
-                      <td className="text-end pe-3">
+                      <td className="text-center pe-3">
 
                         {dispatched ? (
-                          <div className="d-inline-flex align-items-center gap-1.5 flex-wrap justify-content-end">
+                          <div className="d-inline-flex align-items-center gap-1.5 flex-nowrap justify-content-center">
                             <BsButton
                               variant="outline-primary"
                               size="sm"
@@ -1269,18 +1269,24 @@ export default function CreateTestOrderPage() {
                             >
                               <Plus size={12} /> Chỉ định thêm
                             </BsButton>
-                            {(String(ord.status || "").toLowerCase() === "paidpendingsample" ||
-                              String(ord.status || "").toLowerCase() === "ordered") && (
-                                <BsButton
-                                  variant="outline-danger"
-                                  size="sm"
-                                  className="rounded-pill px-2 py-1"
-                                  title="Hủy chỉ định trước khi Lab lấy mẫu"
-                                  onClick={() => setCancelTargetOrder(ord)}
-                                >
-                                  <Ban size={11} />
-                                </BsButton>
-                              )}
+                            <span
+                              className="d-inline-flex align-items-center justify-content-center"
+                              style={{ width: "32px", flexShrink: 0 }}
+                            >
+                              {(String(ord.status || "").toLowerCase() === "paidpendingsample" ||
+                                String(ord.status || "").toLowerCase() === "ordered") && (
+                                  <BsButton
+                                    variant="outline-danger"
+                                    size="sm"
+                                    className="rounded-pill px-2 py-1 d-inline-flex align-items-center justify-content-center"
+                                    style={{ width: "30px", height: "30px" }}
+                                    title="Hủy chỉ định trước khi Lab lấy mẫu"
+                                    onClick={() => setCancelTargetOrder(ord)}
+                                  >
+                                    <Ban size={12} />
+                                  </BsButton>
+                                )}
+                            </span>
                           </div>
                         ) : (
                           <BsButton

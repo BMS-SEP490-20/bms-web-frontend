@@ -56,17 +56,71 @@ export async function getQcLotById(lotId) {
 }
 
 /**
- * Create a new QC Lot.
+ * Clinical IQC validation constants aligned with backend QcService (ISO 15189 / CLSI C24-A3).
+ * @type {Readonly<{MIN_MEAN: number, MAX_MEAN: number, MIN_SD: number, MAX_CV_RATIO: number, MIN_MEASURED: number, MAX_MEASURED: number, MAX_ABS_ZSCORE: number}>}
+ */
+export const QC_LIMITS = Object.freeze({
+    MIN_MEAN: 0.001,
+    MAX_MEAN: 100000,
+    MIN_SD: 0.0001,
+    MAX_CV_RATIO: 0.3,
+    MIN_MEASURED: 0.001,
+    MAX_MEASURED: 100000,
+    MAX_ABS_ZSCORE: 10
+});
+
+/**
+ * Create a new QC Lot after validating clinical statistical bounds.
+ * @param {Object} dto QC lot payload.
+ * @returns {Promise<Object>} Created QC lot DTO.
  */
 export async function createQcLot(dto) {
+    const mean = Number(dto.targetMean);
+    const sd = Number(dto.targetStandardDeviation);
+    const level = Number(dto.level);
+
     if (!dto.lotNumber?.trim()) throw new Error("Mã số lô (Lot Number) không được để trống.");
+    if (!dto.controlName?.trim()) throw new Error("Tên mẫu kiểm chuẩn không được để trống.");
     if (!dto.analyteName?.trim()) throw new Error("Tên chỉ số xét nghiệm không được để trống.");
-    if (!dto.targetMean || dto.targetMean <= 0) throw new Error("Giá trị trung bình đích phải lớn hơn 0.");
-    if (!dto.targetStandardDeviation || dto.targetStandardDeviation <= 0) throw new Error("Độ lệch chuẩn đích phải lớn hơn 0.");
+    if (!dto.instrumentId?.trim()) throw new Error("Mã máy phân tích không được để trống.");
+    if (!dto.unit?.trim()) throw new Error("Đơn vị đo không được để trống.");
+    if (!Number.isInteger(level) || level < 1 || level > 3) {
+        throw new Error("Mức kiểm chuẩn (Level) phải nằm trong khoảng 1 đến 3.");
+    }
+    if (!Number.isFinite(mean) || mean < QC_LIMITS.MIN_MEAN || mean > QC_LIMITS.MAX_MEAN) {
+        throw new Error(`Giá trị trung bình đích (Mean) phải nằm trong khoảng ${QC_LIMITS.MIN_MEAN} đến ${QC_LIMITS.MAX_MEAN.toLocaleString("vi-VN")}.`);
+    }
+    if (!Number.isFinite(sd) || sd < QC_LIMITS.MIN_SD) {
+        throw new Error(`Độ lệch chuẩn đích (SD) phải lớn hơn hoặc bằng ${QC_LIMITS.MIN_SD}.`);
+    }
+    const maxAllowedSd = Number((mean * QC_LIMITS.MAX_CV_RATIO).toFixed(4));
+    if (sd > maxAllowedSd) {
+        throw new Error(`Độ lệch chuẩn (SD) không được vượt quá 30% Mean (tối đa ${maxAllowedSd}) để đảm bảo dải ±3SD hợp lệ.`);
+    }
+    if (dto.expirationDate) {
+        const expDate = new Date(dto.expirationDate);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        if (Number.isNaN(expDate.getTime()) || expDate <= today) {
+            throw new Error("Hạn sử dụng lô QC phải lớn hơn ngày hiện tại.");
+        }
+    }
+
+    const payload = {
+        ...dto,
+        lotNumber: dto.lotNumber.trim().toUpperCase(),
+        controlName: dto.controlName.trim(),
+        analyteName: dto.analyteName.trim(),
+        instrumentId: dto.instrumentId.trim(),
+        unit: dto.unit.trim(),
+        level,
+        targetMean: mean,
+        targetStandardDeviation: sd
+    };
 
     const api = await getApi();
     try {
-        const res = await api.post("/qc/lots", dto);
+        const res = await api.post("/qc/lots", payload);
         if (res.data?.success && res.data?.data) {
             return res.data.data;
         }
@@ -110,14 +164,24 @@ export async function toggleQcLotStatus(lotId) {
 
 /**
  * Record an analytical IQC measurement run and evaluate Westgard rules.
+ * @param {Object} dto Run payload containing lotId, measuredValue, and operatorName.
+ * @returns {Promise<Object>} Westgard evaluation result.
  */
 export async function recordQcRun(dto) {
+    const measured = Number(dto.measuredValue);
     if (!dto.lotId) throw new Error("Mã lô QC không được để trống.");
-    if (dto.measuredValue === undefined || dto.measuredValue === null) throw new Error("Giá trị đo không được để trống.");
+    if (!dto.operatorName?.trim()) throw new Error("Người thực hiện không được để trống.");
+    if (!Number.isFinite(measured) || measured < QC_LIMITS.MIN_MEASURED || measured > QC_LIMITS.MAX_MEASURED) {
+        throw new Error(`Giá trị đo phải nằm trong khoảng ${QC_LIMITS.MIN_MEASURED} đến ${QC_LIMITS.MAX_MEASURED.toLocaleString("vi-VN")}.`);
+    }
 
     const api = await getApi();
     try {
-        const res = await api.post("/qc/runs/record", dto);
+        const res = await api.post("/qc/runs/record", {
+            ...dto,
+            measuredValue: measured,
+            operatorName: dto.operatorName.trim()
+        });
         if (res.data?.success && res.data?.data) {
             return res.data.data;
         }

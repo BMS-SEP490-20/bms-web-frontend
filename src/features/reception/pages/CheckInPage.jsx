@@ -13,12 +13,13 @@ import {
   Card, Row, Col, Table, Badge, Button, Form, InputGroup,
   Modal, Spinner, Alert, Pagination, Nav
 } from 'react-bootstrap';
-import { UserPlus, Search, IdCard, User, Phone, Droplet, HeartPulse, FileText, CalendarCheck, AlertTriangle, CheckCircle2, Eye, RefreshCw, ShieldCheck, Users, UserCheck, X as LucideX } from 'lucide-react';
+import { UserPlus, Search, IdCard, User, Phone, Droplet, HeartPulse, FileText, CalendarCheck, AlertTriangle, CheckCircle2, Eye, RefreshCw, ShieldCheck, Users, UserCheck, X as LucideX, TestTube2, Clock, Hospital, Stethoscope, XCircle } from 'lucide-react';
 import {
   searchPatients,
   getPatientById,
   createGuestProfile
 } from '../../../services/patientService';
+import { fetchTrackingByCode } from '../../patient/api/trackingApi';
 import PageHeader from '../../../components/ui/PageHeader';
 import StatRow from '../../../components/ui/StatRow';
 
@@ -101,6 +102,29 @@ function formatAppointmentStatusVi(status) {
   return map[status] || status || 'Chờ xử lý';
 }
 
+/**
+ * Returns Bootstrap subtle pill badge classes for an appointment status.
+ * @param {string} status Appointment status key.
+ * @returns {string} CSS class string.
+ */
+function getAppointmentStatusClass(status) {
+  switch (status) {
+    case 'Completed':
+      return 'bg-success-subtle text-success border border-success-subtle';
+    case 'InProgress':
+    case 'SampleCollected':
+      return 'bg-primary-subtle text-primary border border-primary-subtle';
+    case 'Confirmed':
+    case 'CheckedIn':
+      return 'bg-info-subtle text-dark border border-info-subtle';
+    case 'Cancelled':
+    case 'NoShow':
+      return 'bg-danger-subtle text-danger border border-danger-subtle';
+    default:
+      return 'bg-warning-subtle text-dark border border-warning';
+  }
+}
+
 function formatPaymentStatusVi(status) {
   const map = {
     Paid: 'Đã thanh toán',
@@ -111,6 +135,47 @@ function formatPaymentStatusVi(status) {
     Refunded: 'Đã hoàn tiền',
   };
   return map[status] || 'Chưa thanh toán';
+}
+
+/**
+ * Maps a specimen tracking step status to Vietnamese label and Bootstrap styling classes.
+ * @param {string|number} status Step status value from tracking API.
+ * @returns {{ label: string, badgeClass: string, cardClass: string }} Display metadata.
+ */
+function getTrackingStepMeta(status) {
+  if (status === 'Completed' || status === 2) {
+    return {
+      label: 'Hoàn tất',
+      badgeClass: 'bg-success-subtle text-success border border-success-subtle',
+      cardClass: 'border-success-subtle bg-white',
+    };
+  }
+  if (status === 'InProgress' || status === 1) {
+    return {
+      label: 'Đang thực hiện',
+      badgeClass: 'bg-primary-subtle text-primary border border-primary-subtle',
+      cardClass: 'border-primary bg-primary-subtle bg-opacity-10',
+    };
+  }
+  if (status === 'Warning' || status === 3) {
+    return {
+      label: 'Cảnh báo',
+      badgeClass: 'bg-warning-subtle text-dark border border-warning',
+      cardClass: 'border-warning bg-white',
+    };
+  }
+  if (status === 'Rejected' || status === 4) {
+    return {
+      label: 'Từ chối',
+      badgeClass: 'bg-danger-subtle text-danger border border-danger-subtle',
+      cardClass: 'border-danger-subtle bg-white',
+    };
+  }
+  return {
+    label: 'Chờ xử lý',
+    badgeClass: 'bg-light text-muted border',
+    cardClass: 'border bg-light bg-opacity-50',
+  };
 }
 
 export default function CheckInPage() {
@@ -137,9 +202,16 @@ export default function CheckInPage() {
 
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(null);
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [activeDetailTab, setActiveDetailTab] = useState('summary');
+
+  const [showTrackingModal, setShowTrackingModal] = useState(false);
+  const [trackingLookupId, setTrackingLookupId] = useState('');
+  const [trackingData, setTrackingData] = useState(null);
+  const [trackingLoading, setTrackingLoading] = useState(false);
+  const [trackingError, setTrackingError] = useState('');
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [guestForm, setGuestForm] = useState(INITIAL_GUEST_FORM);
@@ -212,6 +284,7 @@ export default function CheckInPage() {
     if (!id) return;
 
     setActiveDetailTab('summary');
+    setSelectedAppointment(null);
     setDetailError('');
     if (typeof patientOrId === 'object' && patientOrId !== null) {
       setSelectedPatient(patientOrId);
@@ -231,6 +304,34 @@ export default function CheckInPage() {
     }
   };
 
+  /**
+   * Opens the specimen progress tracking popup and fetches 6-stage tracking details.
+   * @param {string} identifier Appointment ID, order number, or sample barcode.
+   */
+  const handleOpenTrackingModal = async (identifier) => {
+    const code = String(identifier || '').trim();
+    if (!code) return;
+
+    setTrackingLookupId(code);
+    setTrackingData(null);
+    setTrackingError('');
+    setShowTrackingModal(true);
+    setTrackingLoading(true);
+
+    try {
+      const data = await fetchTrackingByCode(code);
+      if (data) {
+        setTrackingData(data);
+      } else {
+        setTrackingError(`Chưa có dữ liệu tiến độ mẫu xét nghiệm cho mã ${code}.`);
+      }
+    } catch (err) {
+      setTrackingError(err?.message || 'Không thể tải tiến độ mẫu xét nghiệm.');
+    } finally {
+      setTrackingLoading(false);
+    }
+  };
+
   const handleQuickLookupSubmit = async (e) => {
     e.preventDefault();
     if (!quickLookupId.trim()) return;
@@ -239,6 +340,7 @@ export default function CheckInPage() {
     try {
       const found = await getPatientById(quickLookupId.trim());
       setSelectedPatient(found);
+      setSelectedAppointment(null);
       setActiveDetailTab('summary');
       setDetailError('');
       setShowViewModal(true);
@@ -983,160 +1085,178 @@ export default function CheckInPage() {
       </Modal>
 
       <Modal
-        show={showViewModal}
+        show={showViewModal && !showTrackingModal}
         onHide={() => setShowViewModal(false)}
         centered
         size="xl"
+        contentClassName="border-0 shadow rounded-4 overflow-hidden"
       >
-        <Modal.Header closeButton style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid rgba(15, 23, 42, 0.05)' }}>
-          <Modal.Title className="h5 fw-bold text-dark d-flex align-items-center gap-2 mb-0">
-            <IdCard style={{ color: '#1E60E6' }}  size="1em"/>
-            <span>Hồ Sơ Chi Tiết Bệnh Nhân</span>
+        <Modal.Header closeButton className="bg-white border-bottom py-3 px-4">
+          <Modal.Title className="h6 fw-bold text-dark d-flex align-items-center gap-2 mb-0">
+            <IdCard size={18} className="text-primary" />
+            <span>Hồ sơ chi tiết bệnh nhân</span>
+            {selectedPatient && (
+              <span className="badge bg-light text-primary border font-monospace ms-1">
+                {selectedPatient.patientCode || selectedPatient.id}
+              </span>
+            )}
           </Modal.Title>
         </Modal.Header>
 
-        <Modal.Body style={{ maxHeight: '80vh', overflowY: 'auto' }}>
+        <Modal.Body className="p-4 bg-white" style={{ maxHeight: '78vh', overflowY: 'auto' }}>
           {detailError && (
-            <Alert variant="danger" className="mb-3" style={{ borderRadius: '12px' }}>
-              <AlertTriangle className="me-2"  size="1em"/>
-              {detailError}
+            <Alert variant="danger" className="mb-3 rounded-3 py-2 small d-flex align-items-center gap-2">
+              <AlertTriangle size={16} className="flex-shrink-0" />
+              <span>{detailError}</span>
             </Alert>
           )}
 
           {detailLoading && !selectedPatient ? (
-            <div className="text-center py-3">
-              <Spinner animation="border" style={{ color: '#1E60E6' }} />
-              <div className="mt-2 text-muted">Đang tải hồ sơ y tế bệnh nhân...</div>
+            <div className="text-center py-5">
+              <Spinner animation="border" variant="primary" />
+              <div className="mt-2 text-muted small">Đang tải hồ sơ bệnh nhân...</div>
             </div>
           ) : selectedPatient ? (
             <>
-
-              <div className="p-2 rounded-4 border mb-4 shadow-sm" style={{ background: 'linear-gradient(135deg, #1e293b 0%, #2e4a8a 100%)', color: '#fff', borderColor: 'rgba(15, 23, 42, 0.05)' }}>
+              <div className="p-3 rounded-4 border bg-light mb-3">
                 <Row className="align-items-center g-3">
-                  <Col xs={12} md={6}>
+                  <Col xs={12} lg={6}>
                     <div className="d-flex align-items-center gap-3">
                       <div
-                        className="rounded-circle d-flex align-items-center justify-content-center fw-bold fs-4 flex-shrink-0"
-                        style={{ width: 60, height: 60, backgroundColor: 'rgba(255,255,255,0.15)', color: '#fff' }}
+                        className="rounded-circle d-flex align-items-center justify-content-center fw-bold fs-5 flex-shrink-0 bg-primary-subtle text-primary border border-primary-subtle"
+                        style={{ width: 52, height: 52 }}
                       >
                         {selectedPatient.fullName ? selectedPatient.fullName.trim().split(' ').slice(-1)[0][0]?.toUpperCase() : 'P'}
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="d-flex flex-wrap align-items-center gap-2">
-                          <h4 className="fw-bold mb-0 text-white">{selectedPatient.fullName}</h4>
+                          <h5 className="fw-bold mb-0 text-dark">{selectedPatient.fullName}</h5>
                           {selectedPatient.isGuest ? (
-                            <span className="badge px-3 py-1.5" style={{ backgroundColor: 'rgba(231, 188, 76, 0.25)', color: '#fef08a', borderRadius: '9999px' }}>Khách vãng lai</span>
+                            <span className="badge bg-warning-subtle text-dark border border-warning rounded-pill px-2 py-1">
+                              Khách vãng lai
+                            </span>
                           ) : (
-                            <span className="badge px-3 py-1.5" style={{ backgroundColor: 'rgba(145, 222, 131, 0.25)', color: '#bbf7d0', borderRadius: '9999px' }}>Thành viên chính thức</span>
+                            <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1">
+                              Thành viên chính thức
+                            </span>
                           )}
                         </div>
-                        <div className="small text-white-50 font-monospace mt-1">
-                          Mã BN: <strong className="text-white">{selectedPatient.patientCode || selectedPatient.id}</strong>
-                          {selectedPatient.id && selectedPatient.patientCode && selectedPatient.id !== selectedPatient.patientCode ? ` · ID: ${selectedPatient.id}` : ''}
-                          {' · '}{formatGenderLabel(selectedPatient.gender)}
-                          {' · '}{formatDobAndAge(selectedPatient.dateOfBirth, selectedPatient.age)}
+                        <div className="small text-muted mt-1">
+                          {formatGenderLabel(selectedPatient.gender)} · {formatDobAndAge(selectedPatient.dateOfBirth, selectedPatient.age)}
                         </div>
                         <div className="d-flex flex-wrap gap-2 mt-2">
-                          <span className="badge px-3 py-1" style={{ backgroundColor: 'rgba(239, 68, 68, 0.2)', color: '#fca5a5', borderRadius: '9999px' }}>
-                            <Droplet className="me-1"  size="1em"/> Nhóm máu: {formatBloodType(selectedPatient.bloodType)}
+                          <span className="badge bg-white text-danger border border-danger-subtle rounded-pill px-2 py-1">
+                            <Droplet size={12} className="me-1" /> Nhóm máu: {formatBloodType(selectedPatient.bloodType)}
                           </span>
                           {selectedPatient.allergies?.length > 0 ? (
-                            <span className="badge px-3 py-1" style={{ backgroundColor: 'rgba(231, 188, 76, 0.25)', color: '#fde047', borderRadius: '9999px' }}>
-                              <AlertTriangle className="me-1"  size="1em"/>
+                            <span className="badge bg-warning-subtle text-dark border border-warning rounded-pill px-2 py-1">
+                              <AlertTriangle size={12} className="me-1 text-warning" />
                               Dị ứng: {selectedPatient.allergies.join(', ')}
                             </span>
                           ) : (
-                            <span className="badge px-3 py-1" style={{ backgroundColor: 'rgba(255,255,255,0.15)', color: '#e2e8f0', borderRadius: '9999px' }}>Không ghi nhận dị ứng</span>
+                            <span className="badge bg-white text-muted border rounded-pill px-2 py-1">
+                              Không ghi nhận dị ứng
+                            </span>
                           )}
                         </div>
                       </div>
                     </div>
                   </Col>
 
-                  <Col xs={12} md={6}>
-                    <Row className="g-2 small text-white-50">
+                  <Col xs={12} lg={6}>
+                    <Row className="g-2 small">
                       <Col xs={6}>
-                        <div>Số điện thoại:</div>
-                        <div className="fw-bold text-white font-monospace">{selectedPatient.phoneNumber || '—'}</div>
+                        <div className="bg-white rounded-3 border p-2">
+                          <div className="text-muted" style={{ fontSize: '11.5px' }}>Số điện thoại</div>
+                          <div className="fw-semibold text-dark font-monospace">{selectedPatient.phoneNumber || '—'}</div>
+                        </div>
                       </Col>
                       <Col xs={6}>
-                        <div>Số CCCD / Định danh:</div>
-                        <div className="fw-bold text-white font-monospace">{selectedPatient.identityNumber || '—'}</div>
+                        <div className="bg-white rounded-3 border p-2">
+                          <div className="text-muted" style={{ fontSize: '11.5px' }}>CCCD / Định danh</div>
+                          <div className="fw-semibold text-dark font-monospace">{selectedPatient.identityNumber || '—'}</div>
+                        </div>
                       </Col>
                       <Col xs={6}>
-                        <div>Email:</div>
-                        <div className="fw-bold text-white text-truncate">{selectedPatient.email || '—'}</div>
+                        <div className="bg-white rounded-3 border p-2">
+                          <div className="text-muted" style={{ fontSize: '11.5px' }}>Email</div>
+                          <div className="fw-semibold text-dark text-truncate">{selectedPatient.email || '—'}</div>
+                        </div>
                       </Col>
                       <Col xs={6}>
-                        <div>Ngày lập hồ sơ:</div>
-                        <div className="fw-bold text-white">{formatDate(selectedPatient.createdAt)}</div>
+                        <div className="bg-white rounded-3 border p-2">
+                          <div className="text-muted" style={{ fontSize: '11.5px' }}>Ngày lập hồ sơ</div>
+                          <div className="fw-semibold text-dark">{formatDate(selectedPatient.createdAt)}</div>
+                        </div>
                       </Col>
                     </Row>
                   </Col>
                 </Row>
               </div>
 
-              <Nav variant="tabs" className="mb-3">
-                <Nav.Item>
-                  <Nav.Link
-                    active={activeDetailTab === 'summary'}
-                    onClick={() => setActiveDetailTab('summary')}
-                    className="fw-semibold"
-                  >
-                    <HeartPulse className="me-1 text-danger"  size="1em"/> Thông Tin Hành Chính & Sinh Hiệu
-                  </Nav.Link>
-                </Nav.Item>
-                <Nav.Item>
-                  <Nav.Link
-                    active={activeDetailTab === 'appointments'}
-                    onClick={() => setActiveDetailTab('appointments')}
-                    className="fw-semibold"
-                  >
-                    <CalendarCheck className="me-1 text-primary"  size="1em"/> Lịch Hẹn & Phiếu Xét Nghiệm ({selectedPatient.recentAppointments?.length || 0})
-                  </Nav.Link>
-                </Nav.Item>
+              <div className="d-flex flex-wrap gap-2 mb-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveDetailTab('summary')}
+                  className={`btn btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-2 ${
+                    activeDetailTab === 'summary' ? 'btn-primary fw-semibold' : 'btn-light border text-dark'
+                  }`}
+                >
+                  <HeartPulse size={15} /> Thông tin &amp; Sinh hiệu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveDetailTab('appointments')}
+                  className={`btn btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-2 ${
+                    activeDetailTab === 'appointments' ? 'btn-primary fw-semibold' : 'btn-light border text-dark'
+                  }`}
+                >
+                  <CalendarCheck size={15} /> Lịch hẹn &amp; Phiếu XN ({selectedPatient.recentAppointments?.length || 0})
+                </button>
                 {canViewClinicalRecords && (
-                  <Nav.Item>
-                    <Nav.Link
-                      active={activeDetailTab === 'records'}
-                      onClick={() => setActiveDetailTab('records')}
-                      className="fw-semibold"
-                    >
-                      <FileText className="me-1 text-success"  size="1em"/> Bệnh Án &amp; Ghi Chú Lâm Sàng ({selectedPatient.recentMedicalRecords?.length || 0})
-                    </Nav.Link>
-                  </Nav.Item>
+                  <button
+                    type="button"
+                    onClick={() => setActiveDetailTab('records')}
+                    className={`btn btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-2 ${
+                      activeDetailTab === 'records' ? 'btn-primary fw-semibold' : 'btn-light border text-dark'
+                    }`}
+                  >
+                    <FileText size={15} /> Bệnh án &amp; Ghi chú ({selectedPatient.recentMedicalRecords?.length || 0})
+                  </button>
                 )}
-              </Nav>
+              </div>
 
               {activeDetailTab === 'summary' && (
                 <Row className="g-3">
                   <Col md={6}>
-                    <Card className="border shadow-sm rounded-3 h-100">
-                      <Card.Header className="bg-light fw-bold small">Thông Tin Hành Chính & Liên Hệ</Card.Header>
-                      <Card.Body className="small">
+                    <Card className="border rounded-4 h-100 shadow-none">
+                      <Card.Header className="bg-light border-bottom fw-bold small py-2 px-3">
+                        Thông tin hành chính &amp; Liên hệ
+                      </Card.Header>
+                      <Card.Body className="small p-3">
                         <Row className="gy-2">
-                          <Col xs={5} className="text-muted">Họ và tên:</Col>
-                          <Col xs={7} className="fw-bold">{selectedPatient.fullName}</Col>
+                          <Col xs={5} className="text-muted">Họ và tên</Col>
+                          <Col xs={7} className="fw-semibold text-dark">{selectedPatient.fullName}</Col>
 
-                          <Col xs={5} className="text-muted">Mã bệnh nhân:</Col>
-                          <Col xs={7} className="font-monospace">{selectedPatient.patientCode || selectedPatient.id}</Col>
+                          <Col xs={5} className="text-muted">Mã bệnh nhân</Col>
+                          <Col xs={7} className="font-monospace text-primary fw-semibold">{selectedPatient.patientCode || selectedPatient.id}</Col>
 
-                          <Col xs={5} className="text-muted">Ngày sinh / Tuổi:</Col>
+                          <Col xs={5} className="text-muted">Ngày sinh / Tuổi</Col>
                           <Col xs={7}>{formatDobAndAge(selectedPatient.dateOfBirth, selectedPatient.age)}</Col>
 
-                          <Col xs={5} className="text-muted">Giới tính:</Col>
+                          <Col xs={5} className="text-muted">Giới tính</Col>
                           <Col xs={7}>{formatGenderLabel(selectedPatient.gender)}</Col>
 
-                          <Col xs={5} className="text-muted">Số CCCD / CMND:</Col>
+                          <Col xs={5} className="text-muted">Số CCCD / CMND</Col>
                           <Col xs={7} className="font-monospace">{selectedPatient.identityNumber || 'Chưa cập nhật'}</Col>
 
-                          <Col xs={5} className="text-muted">Số điện thoại:</Col>
+                          <Col xs={5} className="text-muted">Số điện thoại</Col>
                           <Col xs={7} className="font-monospace">{selectedPatient.phoneNumber || '—'}</Col>
 
-                          <Col xs={5} className="text-muted">Địa chỉ thường trú:</Col>
+                          <Col xs={5} className="text-muted">Địa chỉ</Col>
                           <Col xs={7}>{selectedPatient.address || 'Chưa cập nhật'}</Col>
 
-                          <Col xs={5} className="text-muted">Liên hệ khẩn cấp:</Col>
+                          <Col xs={5} className="text-muted">Liên hệ khẩn cấp</Col>
                           <Col xs={7}>
                             {selectedPatient.emergencyContactName || '—'}
                             {selectedPatient.emergencyContactPhone ? ` (${selectedPatient.emergencyContactPhone})` : ''}
@@ -1147,30 +1267,32 @@ export default function CheckInPage() {
                   </Col>
 
                   <Col md={6}>
-                    <Card className="border shadow-sm rounded-3 h-100">
-                      <Card.Header className="bg-light fw-bold small">Chỉ Số Sinh Hiệu &amp; Tiền Sử Y Khoa</Card.Header>
-                      <Card.Body className="small">
+                    <Card className="border rounded-4 h-100 shadow-none">
+                      <Card.Header className="bg-light border-bottom fw-bold small py-2 px-3">
+                        Chỉ số sinh hiệu &amp; Tiền sử y khoa
+                      </Card.Header>
+                      <Card.Body className="small p-3">
                         <Row className="g-2 mb-3 text-center">
                           <Col xs={4}>
-                            <div className="p-2 bg-light rounded border">
+                            <div className="p-2 bg-light rounded-3 border">
                               <div className="text-muted" style={{ fontSize: '11px' }}>Chiều cao / Cân nặng</div>
-                              <div className="fw-bold text-dark">
-                                {selectedPatient.vitals?.heightCm || '—'} cm / {selectedPatient.vitals?.weightKg || '—'} kg
+                              <div className="fw-bold text-dark mt-1">
+                                {selectedPatient.vitals?.heightCm || '—'} cm · {selectedPatient.vitals?.weightKg || '—'} kg
                               </div>
                             </div>
                           </Col>
                           <Col xs={4}>
-                            <div className="p-2 bg-light rounded border">
+                            <div className="p-2 bg-light rounded-3 border">
                               <div className="text-muted" style={{ fontSize: '11px' }}>Huyết áp / Nhịp tim</div>
-                              <div className="fw-bold text-primary">
+                              <div className="fw-bold text-primary mt-1">
                                 {selectedPatient.vitals?.bloodPressure || '—'} · {selectedPatient.vitals?.heartRateBpm || '—'} bpm
                               </div>
                             </div>
                           </Col>
                           <Col xs={4}>
-                            <div className="p-2 bg-light rounded border">
+                            <div className="p-2 bg-light rounded-3 border">
                               <div className="text-muted" style={{ fontSize: '11px' }}>Nhiệt độ / SpO2</div>
-                              <div className="fw-bold text-success">
+                              <div className="fw-bold text-success mt-1">
                                 {selectedPatient.vitals?.temperatureC || '—'} °C · {selectedPatient.vitals?.spo2Percent || '—'}%
                               </div>
                             </div>
@@ -1178,8 +1300,8 @@ export default function CheckInPage() {
                         </Row>
 
                         <div className="mb-2">
-                          <div className="text-muted mb-1">Tiền sử dị ứng:</div>
-                          <div className="p-2 bg-light rounded border">
+                          <div className="text-muted fw-semibold mb-1">Tiền sử dị ứng</div>
+                          <div className="p-2 bg-light rounded-3 border text-dark">
                             {selectedPatient.allergies?.length > 0
                               ? selectedPatient.allergies.join(', ')
                               : 'Không ghi nhận tiền sử dị ứng.'}
@@ -1187,8 +1309,8 @@ export default function CheckInPage() {
                         </div>
 
                         <div>
-                          <div className="text-muted mb-1">Bệnh sử & Ghi chú y khoa:</div>
-                          <div className="p-2 bg-light rounded border">
+                          <div className="text-muted fw-semibold mb-1">Bệnh sử &amp; Ghi chú y khoa</div>
+                          <div className="p-2 bg-light rounded-3 border text-dark">
                             {selectedPatient.medicalHistory || 'Không có ghi chú bệnh lý nền.'}
                           </div>
                         </div>
@@ -1199,78 +1321,224 @@ export default function CheckInPage() {
               )}
 
               {activeDetailTab === 'appointments' && (
-                <div className="table-responsive border rounded-3">
-                  <Table hover size="sm" className="align-middle mb-0">
-                    <thead className="table-light">
-                      <tr>
-                        <th className="ps-3">Mã Lịch Hẹn</th>
-                        <th>Ngày Hẹn</th>
-                        <th>Khung Giờ</th>
-                        <th>Gói Xét Nghiệm / Dịch Vụ</th>
-                        <th>Trạng Thái</th>
-                        <th>Thanh Toán</th>
-                        <th className="text-end pe-3">Tổng Tiền</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {!selectedPatient.recentAppointments || selectedPatient.recentAppointments.length === 0 ? (
+                <>
+                  <div className="table-responsive border rounded-4 overflow-hidden">
+                    <Table hover size="sm" className="align-middle mb-0 small">
+                      <thead className="table-light">
                         <tr>
-                          <td colSpan="7" className="text-center py-2 text-muted">
-                            Chưa có lịch sử đặt lịch xét nghiệm cho bệnh nhân này.
-                          </td>
+                          <th className="ps-3 py-2">Mã lịch hẹn</th>
+                          <th className="py-2">Ngày hẹn</th>
+                          <th className="py-2">Khung giờ</th>
+                          <th className="py-2">Gói xét nghiệm / Dịch vụ</th>
+                          <th className="py-2">Trạng thái</th>
+                          <th className="py-2">Thanh toán</th>
+                          <th className="text-end py-2">Tổng tiền</th>
+                          <th className="text-end pe-3 py-2">Thao tác</th>
                         </tr>
-                      ) : (
-                        selectedPatient.recentAppointments.map((apt, idx) => (
-                          <tr key={apt.appointmentId || apt.id || idx}>
-                            <td className="ps-3 font-monospace fw-bold text-primary">{apt.appointmentId || apt.id}</td>
-                            <td>{formatDate(apt.appointmentDate)}</td>
-                            <td>{apt.timeSlot || apt.type || '—'}</td>
-                            <td className="fw-medium">
-                              {apt.servicePackageName ||
-                                (Array.isArray(apt.testPackages) && apt.testPackages.length > 0
-                                  ? apt.testPackages.join(', ')
-                                  : 'Xét nghiệm lâm sàng')}
-                            </td>
-                            <td><Badge bg="info" text="dark">{formatAppointmentStatusVi(apt.status)}</Badge></td>
-                            <td><Badge bg={apt.paymentStatus === 'Paid' ? 'success' : 'secondary'}>{formatPaymentStatusVi(apt.paymentStatus)}</Badge></td>
-                            <td className="text-end pe-3 font-monospace">
-                              {apt.totalAmount != null ? `${Number(apt.totalAmount).toLocaleString('vi-VN')} ₫` : '—'}
+                      </thead>
+                      <tbody>
+                        {!selectedPatient.recentAppointments || selectedPatient.recentAppointments.length === 0 ? (
+                          <tr>
+                            <td colSpan="8" className="text-center py-4 text-muted">
+                              Chưa có lịch sử đặt lịch xét nghiệm cho bệnh nhân này.
                             </td>
                           </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </Table>
-                </div>
+                        ) : (
+                          selectedPatient.recentAppointments.map((apt, idx) => {
+                            const aptId = apt.appointmentId || apt.id;
+                            const isPaid = String(apt.paymentStatus || '').toLowerCase() === 'paid';
+                            const isSelected = selectedAppointment && (selectedAppointment.appointmentId || selectedAppointment.id) === aptId;
+                            return (
+                              <tr key={aptId || idx} className={isSelected ? 'table-primary bg-opacity-25' : ''}>
+                                <td className="ps-3 font-monospace fw-bold text-primary">{aptId}</td>
+                                <td>{formatDate(apt.appointmentDate)}</td>
+                                <td className="font-monospace text-muted">{apt.timeSlot || apt.type || '—'}</td>
+                                <td className="fw-semibold text-dark">
+                                  {apt.servicePackageName ||
+                                    (Array.isArray(apt.testPackages) && apt.testPackages.length > 0
+                                      ? apt.testPackages.join(', ')
+                                      : 'Xét nghiệm lâm sàng')}
+                                </td>
+                                <td>
+                                  <span className={`badge rounded-pill px-2 py-1 ${getAppointmentStatusClass(apt.status)}`}>
+                                    {formatAppointmentStatusVi(apt.status)}
+                                  </span>
+                                </td>
+                                <td>
+                                  <span
+                                    className={`badge rounded-pill px-2 py-1 ${
+                                      isPaid
+                                        ? 'bg-success-subtle text-success border border-success-subtle'
+                                        : 'bg-secondary-subtle text-secondary'
+                                    }`}
+                                  >
+                                    {formatPaymentStatusVi(apt.paymentStatus)}
+                                  </span>
+                                </td>
+                                <td className="text-end font-monospace fw-semibold">
+                                  {apt.totalAmount != null ? `${Number(apt.totalAmount).toLocaleString('vi-VN')} ₫` : '—'}
+                                </td>
+                                <td className="text-end pe-3">
+                                  {isPaid ? (
+                                    <button
+                                      type="button"
+                                      className={`btn btn-sm rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1 ${
+                                        isSelected ? 'btn-primary' : 'btn-outline-primary'
+                                      }`}
+                                      onClick={() => setSelectedAppointment(isSelected ? null : apt)}
+                                    >
+                                      <Eye size={13} /> {isSelected ? 'Đang xem' : 'Xem chi tiết'}
+                                    </button>
+                                  ) : (
+                                    <span className="text-muted" title="Chỉ xem chi tiết sau khi thanh toán thành công">
+                                      —
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </Table>
+                  </div>
+
+                  {selectedAppointment && (() => {
+                    const aptId = selectedAppointment.appointmentId || selectedAppointment.id;
+                    const linkedRecord = canViewClinicalRecords
+                      ? (selectedPatient.recentMedicalRecords || []).find(
+                          (r) => String(r.appointmentId || '').toLowerCase() === String(aptId || '').toLowerCase()
+                        )
+                      : null;
+                    const pkgList = Array.isArray(selectedAppointment.testPackages) && selectedAppointment.testPackages.length > 0
+                      ? selectedAppointment.testPackages
+                      : [selectedAppointment.servicePackageName || 'Xét nghiệm lâm sàng'];
+
+                    return (
+                      <div className="mt-3 p-3 rounded-4 border bg-light">
+                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-3 border-bottom">
+                          <div className="d-flex align-items-center gap-2">
+                            <CalendarCheck size={16} className="text-primary" />
+                            <strong className="small text-dark">
+                              Chi tiết lịch hẹn &amp; dịch vụ đã thanh toán — <span className="font-monospace text-primary">{aptId}</span>
+                            </strong>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-light border rounded-pill px-2 py-0 d-inline-flex align-items-center gap-1"
+                            onClick={() => setSelectedAppointment(null)}
+                          >
+                            <LucideX size={13} /> Đóng
+                          </button>
+                        </div>
+
+                        <Row className="g-2 small mb-3">
+                          <Col xs={6} md={3}>
+                            <div className="bg-white border rounded-3 p-2 h-100">
+                              <div className="text-muted" style={{ fontSize: '11.5px' }}>Ngày &amp; khung giờ</div>
+                              <div className="fw-semibold text-dark mt-1">
+                                {formatDate(selectedAppointment.appointmentDate)} · {selectedAppointment.timeSlot || '—'}
+                              </div>
+                            </div>
+                          </Col>
+                          <Col xs={6} md={3}>
+                            <div className="bg-white border rounded-3 p-2 h-100">
+                              <div className="text-muted" style={{ fontSize: '11.5px' }}>Trạng thái quy trình</div>
+                              <div className="mt-1">
+                                <span className={`badge rounded-pill px-2 py-1 ${getAppointmentStatusClass(selectedAppointment.status)}`}>
+                                  {formatAppointmentStatusVi(selectedAppointment.status)}
+                                </span>
+                              </div>
+                            </div>
+                          </Col>
+                          <Col xs={6} md={3}>
+                            <div className="bg-white border rounded-3 p-2 h-100">
+                              <div className="text-muted" style={{ fontSize: '11.5px' }}>Thanh toán</div>
+                              <div className="mt-1">
+                                <span className="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1">
+                                  Đã thanh toán
+                                </span>
+                              </div>
+                            </div>
+                          </Col>
+                          <Col xs={6} md={3}>
+                            <div className="bg-white border rounded-3 p-2 h-100">
+                              <div className="text-muted" style={{ fontSize: '11.5px' }}>Tổng chi phí</div>
+                              <div className="fw-bold font-monospace text-dark mt-1">
+                                {selectedAppointment.totalAmount != null
+                                  ? `${Number(selectedAppointment.totalAmount).toLocaleString('vi-VN')} ₫`
+                                  : '—'}
+                              </div>
+                            </div>
+                          </Col>
+                        </Row>
+
+                        <div className="bg-white border rounded-3 p-2 px-3 small mb-3">
+                          <div className="text-muted fw-semibold mb-2">Gói xét nghiệm / Dịch vụ đã đăng ký</div>
+                          <div className="d-flex flex-wrap gap-2">
+                            {pkgList.map((pkg, i) => (
+                              <span key={i} className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1">
+                                {pkg}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        {linkedRecord && (
+                          <div className="bg-white border border-primary-subtle rounded-3 p-2 px-3 small mb-3">
+                            <div className="fw-semibold text-primary mb-1">
+                              Tóm tắt lâm sàng liên kết
+                            </div>
+                            <div><strong>Bác sĩ:</strong> {linkedRecord.doctorName || '—'}</div>
+                            <div><strong>Chẩn đoán:</strong> {linkedRecord.diagnosis || linkedRecord.symptoms || '—'}</div>
+                            {linkedRecord.recommendations && (
+                              <div className="text-muted mt-1"><strong>Khuyến nghị:</strong> {linkedRecord.recommendations}</div>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="d-flex justify-content-end pt-2 border-top">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary rounded-pill px-3 d-inline-flex align-items-center gap-1"
+                            onClick={() => handleOpenTrackingModal(aptId)}
+                          >
+                            <TestTube2 size={14} /> Theo dõi tiến độ mẫu
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </>
               )}
 
               {canViewClinicalRecords && activeDetailTab === 'records' && (
-                <div className="table-responsive border rounded-3">
-                  <Table hover size="sm" className="align-middle mb-0">
+                <div className="table-responsive border rounded-4 overflow-hidden">
+                  <Table hover size="sm" className="align-middle mb-0 small">
                     <thead className="table-light">
                       <tr>
-                        <th className="ps-3">Mã Bệnh Án</th>
-                        <th>Ngày Khám</th>
-                        <th>Bác Sĩ Phụ Trách</th>
-                        <th>Chẩn Đoán Lâm Sàng</th>
-                        <th>Ghi Chú & Khuyến Nghị</th>
+                        <th className="ps-3 py-2">Mã bệnh án</th>
+                        <th className="py-2">Ngày khám</th>
+                        <th className="py-2">Bác sĩ phụ trách</th>
+                        <th className="py-2">Chẩn đoán lâm sàng</th>
+                        <th className="pe-3 py-2">Ghi chú &amp; Khuyến nghị</th>
                       </tr>
                     </thead>
                     <tbody>
                       {!selectedPatient.recentMedicalRecords || selectedPatient.recentMedicalRecords.length === 0 ? (
                         <tr>
-                          <td colSpan="5" className="text-center py-2 text-muted">
+                          <td colSpan="5" className="text-center py-4 text-muted">
                             Chưa có hồ sơ bệnh án hoặc nhận định bác sĩ nào được lưu.
                           </td>
                         </tr>
                       ) : (
                         selectedPatient.recentMedicalRecords.map((rec, idx) => (
                           <tr key={rec.recordId || rec.id || idx}>
-                            <td className="ps-3 font-monospace fw-bold">{rec.recordId || rec.id}</td>
-                            <td>{formatDateTime(rec.visitDate || rec.createdAt)}</td>
-                            <td>{rec.doctorName || rec.doctorId || 'Bác sĩ chuyên khoa'}</td>
+                            <td className="ps-3 font-monospace fw-bold text-primary">{rec.recordId || rec.id}</td>
+                            <td className="text-muted">{formatDateTime(rec.visitDate || rec.createdAt)}</td>
+                            <td className="fw-semibold text-dark">{rec.doctorName || rec.doctorId || 'Bác sĩ chuyên khoa'}</td>
                             <td className="fw-semibold text-dark">{rec.diagnosis || rec.symptoms || '—'}</td>
-                            <td className="small text-secondary">
+                            <td className="pe-3 text-muted">
                               <div>{rec.clinicalNotes || rec.doctorNotes || '—'}</div>
                               {rec.recommendations && (
                                 <div className="text-primary mt-1"><strong>Khuyến nghị:</strong> {rec.recommendations}</div>
@@ -1287,9 +1555,197 @@ export default function CheckInPage() {
           ) : null}
         </Modal.Body>
 
-        <Modal.Footer style={{ backgroundColor: '#F8FAFC', borderTop: '1px solid rgba(15, 23, 42, 0.05)' }}>
-          <Button variant="secondary" onClick={() => setShowViewModal(false)} style={{ borderRadius: '9999px', padding: '6px 20px' }}>
+        <Modal.Footer className="bg-white border-top py-2 px-4">
+          <Button variant="light" className="border rounded-pill px-4 btn-sm fw-semibold" onClick={() => setShowViewModal(false)}>
             Đóng
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal
+        show={showTrackingModal}
+        onHide={() => setShowTrackingModal(false)}
+        centered
+        size="lg"
+        contentClassName="border-0 shadow rounded-4 overflow-hidden"
+      >
+        <Modal.Header closeButton className="bg-white border-bottom py-3 px-4">
+          <Modal.Title className="h6 fw-bold text-dark d-flex align-items-center gap-2 mb-0">
+            <TestTube2 size={18} className="text-primary" />
+            <span>Theo dõi tiến độ mẫu xét nghiệm</span>
+            {trackingLookupId && (
+              <span className="badge bg-light text-primary border font-monospace ms-1">
+                {trackingData?.orderNumber || trackingLookupId}
+              </span>
+            )}
+          </Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body className="p-4 bg-white" style={{ maxHeight: '76vh', overflowY: 'auto' }}>
+          {trackingLoading ? (
+            <div className="text-center py-5">
+              <Spinner animation="border" variant="primary" />
+              <div className="mt-2 text-muted small">Đang tra cứu tiến độ mẫu xét nghiệm...</div>
+            </div>
+          ) : trackingError ? (
+            <Alert variant="warning" className="mb-0 rounded-3 py-3 small d-flex align-items-center gap-2">
+              <AlertTriangle size={16} className="flex-shrink-0" />
+              <span>{trackingError}</span>
+            </Alert>
+          ) : trackingData ? (() => {
+            const stepNum = Math.min(6, Math.max(1, Number(trackingData.currentStepNumber || 1)));
+            const progressPct = trackingData.isCompleted ? 100 : Math.round((stepNum / 6) * 100);
+            const isUrgent = trackingData.priority === 'Stat' || trackingData.priority === 'Urgent';
+            const overallStatus = trackingData.isRejected
+              ? { label: 'Mẫu bị từ chối', cls: 'bg-danger-subtle text-danger border border-danger-subtle' }
+              : trackingData.isRerunRequested
+                ? { label: 'Đang chạy lại', cls: 'bg-warning-subtle text-dark border border-warning' }
+                : trackingData.isCompleted
+                  ? { label: 'Đã có kết quả', cls: 'bg-success-subtle text-success border border-success-subtle' }
+                  : { label: 'Đang xử lý', cls: 'bg-primary-subtle text-primary border border-primary-subtle' };
+
+            return (
+              <>
+                <div className="p-3 rounded-4 border bg-light mb-3">
+                  <Row className="g-3 align-items-center">
+                    <Col xs={12} md={6}>
+                      <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <span className="fw-bold font-monospace text-primary">
+                          {trackingData.orderNumber || trackingLookupId}
+                        </span>
+                        <span className={`badge rounded-pill px-2 py-1 ${overallStatus.cls}`}>
+                          {overallStatus.label}
+                        </span>
+                        {isUrgent && (
+                          <span className="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-2 py-1">
+                            Cấp cứu (STAT)
+                          </span>
+                        )}
+                      </div>
+                      {trackingData.barcode && trackingData.barcode !== trackingData.orderNumber && (
+                        <div className="small text-muted">
+                          Mã mẫu (Barcode): <span className="font-monospace fw-semibold text-dark">{trackingData.barcode}</span>
+                        </div>
+                      )}
+                      <div className="small text-muted mt-1">
+                        Bệnh nhân: <span className="fw-semibold text-dark">{trackingData.patientName || selectedPatient?.fullName || '—'}</span>
+                      </div>
+                    </Col>
+
+                    <Col xs={12} md={6}>
+                      <div className="d-flex justify-content-between align-items-center small mb-1">
+                        <span className="fw-semibold text-dark">Chặng {stepNum}/6: {trackingData.currentStepName || 'Đang xử lý'}</span>
+                        <span className="font-monospace fw-bold text-primary">{progressPct}%</span>
+                      </div>
+                      <div className="progress" style={{ height: '7px' }}>
+                        <div
+                          className={`progress-bar ${trackingData.isRejected ? 'bg-danger' : trackingData.isCompleted ? 'bg-success' : 'bg-primary'}`}
+                          role="progressbar"
+                          style={{ width: `${progressPct}%` }}
+                          aria-valuenow={progressPct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                        />
+                      </div>
+                      <div className="d-flex flex-wrap justify-content-between gap-2 text-muted mt-2" style={{ fontSize: '12px' }}>
+                        <span>Tiếp nhận: <strong className="text-dark">{formatDateTime(trackingData.orderedAt)}</strong></span>
+                        <span>Dự kiến: <strong className="text-primary">{formatDateTime(trackingData.estimatedCompletionTime)}</strong></span>
+                      </div>
+                    </Col>
+                  </Row>
+                </div>
+
+                {trackingData.isRejected && (
+                  <Alert variant="danger" className="py-2 px-3 small rounded-3 mb-3 d-flex align-items-center gap-2">
+                    <XCircle size={15} className="flex-shrink-0" />
+                    <span><strong>Mẫu bị từ chối:</strong> {trackingData.rejectionReason || 'Không đạt tiêu chuẩn tiếp nhận.'}</span>
+                  </Alert>
+                )}
+
+                {trackingData.isRerunRequested && (
+                  <Alert variant="warning" className="py-2 px-3 small rounded-3 mb-3 d-flex align-items-center gap-2">
+                    <AlertTriangle size={15} className="flex-shrink-0" />
+                    <span><strong>Yêu cầu kiểm tra lại:</strong> {trackingData.rerunReason || 'Đang thực hiện chạy lại mẫu.'}</span>
+                  </Alert>
+                )}
+
+                {Array.isArray(trackingData.testPackageNames) && trackingData.testPackageNames.length > 0 && (
+                  <div className="mb-3">
+                    <div className="small text-muted fw-semibold mb-2">Gói xét nghiệm thực hiện</div>
+                    <div className="d-flex flex-wrap gap-2">
+                      {trackingData.testPackageNames.map((pkg, idx) => (
+                        <span key={idx} className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1">
+                          {pkg}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="small text-muted fw-semibold mb-2">Tiến trình xử lý mẫu (6 chặng)</div>
+                <Row className="g-2">
+                  {(trackingData.steps || []).map((step) => {
+                    const meta = getTrackingStepMeta(step.status);
+                    return (
+                      <Col xs={12} md={6} key={step.stepNumber}>
+                        <div className={`p-3 rounded-3 h-100 ${meta.cardClass}`}>
+                          <div className="d-flex align-items-start justify-content-between gap-2 mb-1">
+                            <div>
+                              <div className="text-muted fw-semibold" style={{ fontSize: '11px' }}>Chặng #{step.stepNumber}</div>
+                              <div className="fw-bold text-dark small">{step.title}</div>
+                            </div>
+                            <span className={`badge rounded-pill px-2 py-1 flex-shrink-0 ${meta.badgeClass}`}>
+                              {meta.label}
+                            </span>
+                          </div>
+                          {step.description && (
+                            <div className="text-muted mb-2" style={{ fontSize: '12px' }}>{step.description}</div>
+                          )}
+                          <div className="d-flex flex-column gap-1 text-muted" style={{ fontSize: '11.5px' }}>
+                            <div className="d-flex align-items-center gap-1">
+                              <Clock size={12} className="flex-shrink-0" />
+                              <span>{formatDateTime(step.timestamp)}</span>
+                            </div>
+                            {step.handlerName && (
+                              <div className="d-flex align-items-center gap-1">
+                                <Stethoscope size={12} className="text-primary flex-shrink-0" />
+                                <span>{step.handlerName}</span>
+                              </div>
+                            )}
+                            {step.department && (
+                              <div className="d-flex align-items-center gap-1">
+                                <Hospital size={12} className="flex-shrink-0" />
+                                <span>{step.department}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </Col>
+                    );
+                  })}
+                </Row>
+              </>
+            );
+          })() : null}
+        </Modal.Body>
+
+        <Modal.Footer className="bg-white border-top py-2 px-4 d-flex justify-content-between">
+          <Button
+            variant="outline-primary"
+            size="sm"
+            className="rounded-pill px-3 d-inline-flex align-items-center gap-1"
+            disabled={trackingLoading || !trackingLookupId}
+            onClick={() => handleOpenTrackingModal(trackingLookupId)}
+          >
+            <RefreshCw size={13} /> Tải lại
+          </Button>
+          <Button
+            variant="light"
+            size="sm"
+            className="border rounded-pill px-4 fw-semibold"
+            onClick={() => setShowTrackingModal(false)}
+          >
+            Quay lại hồ sơ
           </Button>
         </Modal.Footer>
       </Modal>

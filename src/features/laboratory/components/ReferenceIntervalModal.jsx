@@ -257,8 +257,12 @@ export default function ReferenceIntervalModal({
     const ageMin = parseFloat(formData.ageMin);
     const ageMax = parseFloat(formData.ageMax);
 
-    if (isNaN(ageMin) || isNaN(ageMax)) {
-      setValidationError('Độ tuổi tối thiểu và tối đa bắt buộc phải là số.');
+    if (!Number.isFinite(ageMin) || !Number.isFinite(ageMax)) {
+      setValidationError('Độ tuổi tối thiểu và tối đa bắt buộc phải là số hợp lệ.');
+      return;
+    }
+    if (ageMin < 0 || ageMax < 0) {
+      setValidationError('Độ tuổi tham chiếu không được là số âm (phải ≥ 0).');
       return;
     }
     if (ageMin > ageMax) {
@@ -266,25 +270,50 @@ export default function ReferenceIntervalModal({
       return;
     }
 
+    const maxAgeByUnit = formData.ageUnit === 'Days' ? 43800 : formData.ageUnit === 'Months' ? 1440 : 120;
+    const unitLabel = formData.ageUnit === 'Days' ? 'ngày' : formData.ageUnit === 'Months' ? 'tháng' : 'tuổi';
+    if (ageMax > maxAgeByUnit) {
+      setValidationError(`Tuổi tối đa không được vượt quá ${maxAgeByUnit} ${unitLabel} (tương đương 120 năm).`);
+      return;
+    }
+
     const normMin = formData.normalMin !== '' ? parseFloat(formData.normalMin) : null;
     const normMax = formData.normalMax !== '' ? parseFloat(formData.normalMax) : null;
+    const pLow = formData.panicLow !== '' ? parseFloat(formData.panicLow) : null;
+    const pHigh = formData.panicHigh !== '' ? parseFloat(formData.panicHigh) : null;
 
-    if (normMin !== null && normMax !== null && normMin > normMax) {
+    if (
+      (normMin !== null && (!Number.isFinite(normMin) || normMin < 0)) ||
+      (normMax !== null && (!Number.isFinite(normMax) || normMax < 0)) ||
+      (pLow !== null && (!Number.isFinite(pLow) || pLow < 0)) ||
+      (pHigh !== null && (!Number.isFinite(pHigh) || pHigh < 0))
+    ) {
+      setValidationError('Các cận tham chiếu sinh học và ngưỡng Panic phải là số hợp lệ không âm (≥ 0).');
+      return;
+    }
+
+    if (normMin === null && normMax === null && !(formData.normalText && formData.normalText.trim())) {
+      setValidationError('Vui lòng nhập ít nhất một giới hạn bình thường (NormalMin hoặc NormalMax).');
+      return;
+    }
+
+    if (normMin !== null && normMax !== null && normMin >= normMax) {
       setValidationError(
-        `Giới hạn bình thường dưới (NormalMin: ${normMin}) không được lớn hơn giới hạn trên (NormalMax: ${normMax}).`
+        `Giới hạn bình thường dưới (NormalMin: ${normMin}) phải nhỏ hơn hoàn toàn giới hạn trên (NormalMax: ${normMax}).`
       );
       return;
     }
 
-    const pLow = formData.panicLow !== '' ? parseFloat(formData.panicLow) : null;
-    const pHigh = formData.panicHigh !== '' ? parseFloat(formData.panicHigh) : null;
-
-    if (pLow !== null && normMin !== null && pLow > normMin) {
-      setValidationError(`Ngưỡng Panic Low (${pLow}) phải nhỏ hơn hoặc bằng giới hạn dưới (${normMin}).`);
+    if (pLow !== null && normMin !== null && pLow >= normMin) {
+      setValidationError(`Ngưỡng Panic Low (${pLow}) phải nhỏ hơn hoàn toàn giới hạn dưới (${normMin}).`);
       return;
     }
-    if (pHigh !== null && normMax !== null && pHigh < normMax) {
-      setValidationError(`Ngưỡng Panic High (${pHigh}) phải lớn hơn hoặc bằng giới hạn trên (${normMax}).`);
+    if (pHigh !== null && normMax !== null && pHigh <= normMax) {
+      setValidationError(`Ngưỡng Panic High (${pHigh}) phải lớn hơn hoàn toàn giới hạn trên (${normMax}).`);
+      return;
+    }
+    if (pLow !== null && pHigh !== null && pLow >= pHigh) {
+      setValidationError(`Ngưỡng Panic Low (${pLow}) phải nhỏ hơn ngưỡng Panic High (${pHigh}).`);
       return;
     }
 
@@ -468,6 +497,8 @@ export default function ReferenceIntervalModal({
                   <Form.Label className="small fw-semibold">Tuổi từ (Min) *</Form.Label>
                   <Form.Control
                     type="number"
+                    min="0"
+                    max={formData.ageUnit === 'Days' ? 43800 : formData.ageUnit === 'Months' ? 1440 : 120}
                     step="any"
                     name="ageMin"
                     value={formData.ageMin}
@@ -482,6 +513,8 @@ export default function ReferenceIntervalModal({
                   <Form.Label className="small fw-semibold">Tuổi đến (Max) *</Form.Label>
                   <Form.Control
                     type="number"
+                    min="0"
+                    max={formData.ageUnit === 'Days' ? 43800 : formData.ageUnit === 'Months' ? 1440 : 120}
                     step="any"
                     name="ageMax"
                     value={formData.ageMax}
@@ -543,6 +576,7 @@ export default function ReferenceIntervalModal({
                       <Form.Label className="small text-muted">Giới hạn dưới (Min)</Form.Label>
                       <Form.Control
                         type="number"
+                        min="0"
                         step="any"
                         name="normalMin"
                         value={formData.normalMin}
@@ -554,6 +588,7 @@ export default function ReferenceIntervalModal({
                       <Form.Label className="small text-muted">Giới hạn trên (Max)</Form.Label>
                       <Form.Control
                         type="number"
+                        min="0"
                         step="any"
                         name="normalMax"
                         value={formData.normalMax}
@@ -575,6 +610,7 @@ export default function ReferenceIntervalModal({
                       <Form.Label className="small text-muted">Panic Thấp (&lt;)</Form.Label>
                       <Form.Control
                         type="number"
+                        min="0"
                         step="any"
                         name="panicLow"
                         value={formData.panicLow}
@@ -587,6 +623,7 @@ export default function ReferenceIntervalModal({
                       <Form.Label className="small text-muted">Panic Cao (&gt;)</Form.Label>
                       <Form.Control
                         type="number"
+                        min="0"
                         step="any"
                         name="panicHigh"
                         value={formData.panicHigh}

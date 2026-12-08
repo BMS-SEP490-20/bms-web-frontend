@@ -110,20 +110,43 @@ export default function TestCriterionFormModal({ isOpen, mode = 'create', criter
       const pLow = formData.panicLow !== '' ? parseFloat(formData.panicLow) : null;
       const pHigh = formData.panicHigh !== '' ? parseFloat(formData.panicHigh) : null;
 
-      if (min !== null && max !== null && min > max) {
-        setValidationError(`Dải bình thường không hợp lệ: Cận dưới Min (${min}) không được lớn hơn Max (${max}).`);
+      if (min === null && max === null) {
+        setValidationError('Chỉ số định lượng bắt buộc phải nhập ít nhất một cận bình thường (Min hoặc Max).');
         return;
       }
 
-      if (pLow !== null && min !== null && pLow > min) {
-        setValidationError(`Ngưỡng nguy kịch dưới (${pLow}) không được vượt quá cận dưới bình thường (${min}).`);
+      if (
+        (min !== null && (!Number.isFinite(min) || min < 0)) ||
+        (max !== null && (!Number.isFinite(max) || max < 0)) ||
+        (pLow !== null && (!Number.isFinite(pLow) || pLow < 0)) ||
+        (pHigh !== null && (!Number.isFinite(pHigh) || pHigh < 0))
+      ) {
+        setValidationError('Các giá trị cận tham chiếu và ngưỡng nguy kịch phải là số hợp lệ không âm (≥ 0).');
         return;
       }
 
-      if (pHigh !== null && max !== null && pHigh < max) {
-        setValidationError(`Ngưỡng nguy kịch trên (${pHigh}) không được thấp hơn cận trên bình thường (${max}).`);
+      if (min !== null && max !== null && min >= max) {
+        setValidationError(`Dải bình thường không hợp lệ: Cận dưới Min (${min}) phải nhỏ hơn hoàn toàn cận trên Max (${max}).`);
         return;
       }
+
+      if (pLow !== null && min !== null && pLow >= min) {
+        setValidationError(`Ngưỡng nguy kịch dưới (${pLow}) phải nhỏ hơn hoàn toàn cận dưới bình thường (${min}).`);
+        return;
+      }
+
+      if (pHigh !== null && max !== null && pHigh <= max) {
+        setValidationError(`Ngưỡng nguy kịch trên (${pHigh}) phải lớn hơn hoàn toàn cận trên bình thường (${max}).`);
+        return;
+      }
+
+      if (pLow !== null && pHigh !== null && pLow >= pHigh) {
+        setValidationError(`Ngưỡng nguy kịch dưới (${pLow}) phải nhỏ hơn ngưỡng nguy kịch trên (${pHigh}).`);
+        return;
+      }
+    } else if (!formData.normalText || !formData.normalText.trim()) {
+      setValidationError('Chỉ số định tính bắt buộc phải nhập giá trị bình thường (ví dụ: Âm tính / Negative).');
+      return;
     }
 
     try {
@@ -340,7 +363,8 @@ export default function TestCriterionFormModal({ isOpen, mode = 'create', criter
                           <Form.Label className="small fw-semibold text-dark">Cận dưới bình thường (Min)</Form.Label>
                           <Form.Control
                             type="number"
-                            step="0.01"
+                            min="0"
+                            step="any"
                             name="normalMin"
                             value={formData.normalMin}
                             onChange={handleChange}
@@ -354,7 +378,8 @@ export default function TestCriterionFormModal({ isOpen, mode = 'create', criter
                           <Form.Label className="small fw-semibold text-dark">Cận trên bình thường (Max)</Form.Label>
                           <Form.Control
                             type="number"
-                            step="0.01"
+                            min="0"
+                            step="any"
                             name="normalMax"
                             value={formData.normalMax}
                             onChange={handleChange}
@@ -382,7 +407,8 @@ export default function TestCriterionFormModal({ isOpen, mode = 'create', criter
                           </Form.Label>
                           <Form.Control
                             type="number"
-                            step="0.01"
+                            min="0"
+                            step="any"
                             name="panicLow"
                             value={formData.panicLow}
                             onChange={handleChange}
@@ -399,7 +425,8 @@ export default function TestCriterionFormModal({ isOpen, mode = 'create', criter
                           </Form.Label>
                           <Form.Control
                             type="number"
-                            step="0.01"
+                            min="0"
+                            step="any"
                             name="panicHigh"
                             value={formData.panicHigh}
                             onChange={handleChange}

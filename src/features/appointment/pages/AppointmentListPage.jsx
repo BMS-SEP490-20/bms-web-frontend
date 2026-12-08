@@ -26,6 +26,7 @@ import { Calendar, Clock, Stethoscope, Search, Filter as LucideFilter, RotateCw,
 import { Link, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { appointmentApi } from '../api/appointmentApi';
+import api from '../../../config/api';
 import { ROLES, resolveRoleId, getStoredUser, hasRole } from '../../../constants/roles';
 import { PosThermalModal } from '../../../shared/components/PosThermalSlip';
 import '../appointment.css';
@@ -106,6 +107,7 @@ export default function AppointmentListPage() {
   const checkInButtonLabel = isReceptionist ? 'Mã Check-in' : 'Chi tiết lịch hẹn';
 
   const [appointments, setAppointments] = useState([]);
+  const [addonOrders, setAddonOrders] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -222,9 +224,43 @@ export default function AppointmentListPage() {
     }
   }, [page, pageSize, fromDate, toDate, status, debouncedKeyword, isDateRangeValid]);
 
+  const fetchAddonOrders = useCallback(async () => {
+    if (!isPatient) return;
+    try {
+      const res = await api.get('/payments/sepay/my-addon-orders');
+      setAddonOrders(Array.isArray(res?.data?.data) ? res.data.data : []);
+    } catch {
+      setAddonOrders([]);
+    }
+  }, [isPatient]);
+
   useEffect(() => {
     fetchAppointments();
   }, [fetchAppointments]);
+
+  useEffect(() => {
+    fetchAddonOrders();
+    const onAddonPaid = () => fetchAddonOrders();
+    window.addEventListener('bms:addon-order-paid', onAddonPaid);
+    return () => window.removeEventListener('bms:addon-order-paid', onAddonPaid);
+  }, [fetchAddonOrders]);
+
+  const getAddonsForAppointment = useCallback(
+    (apt) => {
+      if (!apt || addonOrders.length === 0) return [];
+      const keys = new Set(
+        [apt.appointmentId, apt.id, apt.appointmentCode]
+          .filter(Boolean)
+          .map((v) => String(v).trim().toLowerCase())
+      );
+      return addonOrders.filter((o) => {
+        const oAptId = String(o.appointmentId || '').trim().toLowerCase();
+        const oAptCode = String(o.appointmentCode || '').trim().toLowerCase();
+        return (oAptId && keys.has(oAptId)) || (oAptCode && keys.has(oAptCode));
+      });
+    },
+    [addonOrders]
+  );
 
   const handleViewDetail = async (id) => {
     setDetailLoading(true);
@@ -474,6 +510,8 @@ export default function AppointmentListPage() {
                     ? new Date(apt.appointmentDate).toLocaleDateString('vi-VN')
                     : '—';
                   const isHome = String(apt.appointmentType || '').toLowerCase().includes('home');
+                  const rowAddons = getAddonsForAppointment(apt);
+                  const unpaidAddons = rowAddons.filter((o) => !o.paid);
 
                   return (
                     <tr key={apt.appointmentId || apt.id}>
@@ -485,6 +523,21 @@ export default function AppointmentListPage() {
                           <span className="badge bg-light text-dark rounded-pill small mt-1">
                             STT: Q-{String(apt.queueNumber).padStart(3, '0')}
                           </span>
+                        )}
+                        {rowAddons.length > 0 && (
+                          <div className="mt-1">
+                            <span
+                              className="badge rounded-pill px-2 py-0.5 fw-semibold"
+                              style={{
+                                fontSize: '10.5px',
+                                backgroundColor: unpaidAddons.length > 0 ? '#FEF3C7' : '#EFF6FF',
+                                color: unpaidAddons.length > 0 ? '#92400E' : '#1D4ED8',
+                                border: `1px solid ${unpaidAddons.length > 0 ? '#FDE68A' : '#BFDBFE'}`,
+                              }}
+                            >
+                              +{rowAddons.length} chỉ định bổ sung{unpaidAddons.length > 0 ? ' · Chờ QR' : ''}
+                            </span>
+                          </div>
                         )}
                       </td>
                       <td>
@@ -755,6 +808,89 @@ export default function AppointmentListPage() {
                   </span>
                 </div>
               )}
+
+              {(() => {
+                const modalAddons = getAddonsForAppointment(selectedAppointment);
+                if (modalAddons.length === 0) return null;
+                return (
+                  <div className="border rounded-3 p-3 mb-3 bg-white">
+                    <div className="d-flex align-items-center justify-content-between mb-2">
+                      <span className="fw-bold small text-primary d-inline-flex align-items-center gap-1.5">
+                        <Stethoscope size={14} /> Chỉ Định Xét Nghiệm Bổ Sung Phát Sinh ({modalAddons.length})
+                      </span>
+                    </div>
+                    <div className="d-flex flex-column gap-2">
+                      {modalAddons.map((ao) => {
+                        const itemNames = Array.isArray(ao.items) && ao.items.length > 0
+                          ? ao.items.map((it) => it.testName || it.testCode).join(', ')
+                          : 'Xét nghiệm bổ sung';
+                        const statusLabel = ao.paid
+                          ? (String(ao.status || '').toLowerCase() === 'completed' ? 'Đã có kết quả' : 'Đã thanh toán · Đang xử lý Lab')
+                          : 'Chờ thanh toán VietQR';
+                        return (
+                          <div
+                            key={ao.orderId || ao.orderNumber}
+                            className="p-2.5 rounded-3 d-flex align-items-center justify-content-between flex-wrap gap-2"
+                            style={{
+                              backgroundColor: ao.paid ? '#F8FAFC' : '#FFFBEB',
+                              border: `1px solid ${ao.paid ? '#E2E8F0' : '#FDE68A'}`,
+                            }}
+                          >
+                            <div>
+                              <div className="d-flex align-items-center gap-2 flex-wrap">
+                                <code className="fw-bold text-primary" style={{ fontSize: '12px' }}>{ao.orderNumber}</code>
+                                <span
+                                  className="badge rounded-pill px-2 py-0.5 fw-semibold"
+                                  style={{
+                                    fontSize: '10.5px',
+                                    backgroundColor: ao.paid ? '#DCFCE7' : '#FEF3C7',
+                                    color: ao.paid ? '#166534' : '#92400E',
+                                  }}
+                                >
+                                  {statusLabel}
+                                </span>
+                              </div>
+                              <div className="small fw-semibold text-dark mt-1">{itemNames}</div>
+                              <div className="small text-muted font-monospace">
+                                Phụ thu: {new Intl.NumberFormat('vi-VN').format(Number(ao.amount) || 0)} đ
+                              </div>
+                            </div>
+                            <div>
+                              {!ao.paid ? (
+                                <Button
+                                  variant="warning"
+                                  size="sm"
+                                  className="rounded-pill px-3 fw-bold"
+                                  style={{ fontSize: '12px', color: '#78350F' }}
+                                  onClick={() => {
+                                    setShowDetailModal(false);
+                                    navigate(`/payments/checkout?orderId=${encodeURIComponent(ao.orderId || ao.orderNumber)}`);
+                                  }}
+                                >
+                                  <QrCode size={13} className="me-1" /> Quét QR thanh toán
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="outline-primary"
+                                  size="sm"
+                                  className="rounded-pill px-3 fw-semibold"
+                                  style={{ fontSize: '12px' }}
+                                  onClick={() => {
+                                    setShowDetailModal(false);
+                                    navigate('/track-progress');
+                                  }}
+                                >
+                                  Theo dõi tiến trình
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {isPaidOrConfirmed(selectedAppointment.status) ? (
                 <div className="p-3 bg-light rounded-4 text-center mt-3">

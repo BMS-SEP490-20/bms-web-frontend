@@ -118,11 +118,21 @@ export default function PatientPaymentHistoryPage() {
 
       const normalized = list.map((item, index) => {
         const rawStatus = item.status;
+        const statusStr = String(rawStatus ?? '').trim().toLowerCase();
+        const isClosed =
+          rawStatus === 2 ||
+          rawStatus === 3 ||
+          rawStatus === 4 ||
+          statusStr === 'partiallyrefunded' ||
+          statusStr === 'refunded' ||
+          statusStr === 'voided' ||
+          statusStr === 'cancelled';
         const isPaid =
-          rawStatus === 1 ||
-          rawStatus === 'Paid' ||
-          rawStatus === 'PAID' ||
-          Boolean(item.paidAt);
+          !isClosed &&
+          (rawStatus === 1 ||
+            statusStr === 'paid' ||
+            statusStr === 'completed' ||
+            Boolean(item.paidAt));
 
         let displayMethod = item.paymentMethod ? String(item.paymentMethod) : (isPaid ? 'Chuyển khoản / Trực tuyến' : 'Chờ thanh toán');
         const rawMethod = String(item.paymentMethod || '').toLowerCase();
@@ -173,8 +183,10 @@ export default function PatientPaymentHistoryPage() {
           taxAmount: item.taxAmount || 0,
           paymentMethod: displayMethod,
           rawPaymentMethod: item.paymentMethod,
-          status: isPaid ? 'PAID' : 'PENDING',
-          statusText: isPaid ? 'Đã thanh toán' : 'Chờ thanh toán',
+          status: isClosed ? 'CLOSED' : (isPaid ? 'PAID' : 'PENDING'),
+          statusText: isClosed
+            ? (rawStatus === 4 || statusStr === 'voided' || statusStr === 'cancelled' ? 'Đã hủy' : 'Đã hoàn tiền')
+            : (isPaid ? 'Đã thanh toán' : 'Chờ thanh toán'),
           paidAt: item.paidAt || item.createdAt || null,
           appointmentCode: item.appointmentCode || item.appointmentId || '—',
           orderId: item.orderId || null,
@@ -521,6 +533,10 @@ export default function PatientPaymentHistoryPage() {
                           <span className="badge bg-success-subtle text-success rounded-pill px-2.5 py-1 fw-semibold">
                             <CheckCircle2 className="me-1"  size="1em"/> Đã thanh toán
                           </span>
+                        ) : item.status === 'CLOSED' ? (
+                          <span className="badge bg-secondary-subtle text-secondary rounded-pill px-2.5 py-1 fw-semibold">
+                            {item.statusText}
+                          </span>
                         ) : (
                           <span className="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2.5 py-1 fw-semibold">
                             <Clock className="me-1"  size="1em"/> Chờ thanh toán
@@ -536,6 +552,8 @@ export default function PatientPaymentHistoryPage() {
                           >
                             <LucideReceipt size="1em" /> Hóa đơn thu phí
                           </button>
+                        ) : item.status === 'CLOSED' ? (
+                          <span className="text-muted small">—</span>
                         ) : (
                           <button
                             type="button"

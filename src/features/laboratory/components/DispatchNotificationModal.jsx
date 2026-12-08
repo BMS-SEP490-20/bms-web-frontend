@@ -5,8 +5,8 @@
  * Conforms to: Production Medical Standards, Clinical Emergency Escalation & AGENTS-DESIGN.md.
  */
 
-import React, { useState, useEffect } from "react";
-import { Send, AlertTriangle, TestTube2, User, Phone, Mail, Bell, Check, X as LucideX, CheckCircle2, UserCheck, FileHeart } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from "react";
+import { Send, Mail, CheckCircle2, UserCheck, Search } from 'lucide-react';
 import { fetchCompletedTestPatients } from "../api/testResultNotificationApi";
 
 const CHANNELS = [
@@ -19,6 +19,7 @@ const CHANNELS = [
 export default function DispatchNotificationModal({ show, onHide, onDispatchSuccess }) {
     const [completedPatients, setCompletedPatients] = useState([]);
     const [selectedCompletedKey, setSelectedCompletedKey] = useState("");
+    const [orderSearch, setOrderSearch] = useState("");
     const [loadingPatients, setLoadingPatients] = useState(false);
 
     const [testOrderId, setTestOrderId] = useState("");
@@ -37,14 +38,39 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
     const [submitting, setSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState(null);
 
+    /**
+     * Builds a stable unique key for a doctor-approved order entry.
+     * @param {Object} item Approved test order item.
+     * @param {number} idx Array index.
+     * @returns {string} Unique item key.
+     */
     const buildItemKey = (item, idx) =>
         `${item?.testOrderId || ""}__${item?.specimenBarcode || ""}__${idx}`;
+
+    const filteredCompletedOrders = useMemo(() => {
+        const kw = orderSearch.trim().toLowerCase();
+        return completedPatients
+            .map((item, idx) => ({ item, key: buildItemKey(item, idx) }))
+            .filter(({ item }) => {
+                if (!kw) return true;
+                const hay = [
+                    item.patientName,
+                    item.patientId,
+                    item.testOrderId,
+                    item.specimenBarcode,
+                    item.testPackageName,
+                    item.patientEmail
+                ].filter(Boolean).join(" ").toLowerCase();
+                return hay.includes(kw);
+            });
+    }, [completedPatients, orderSearch]);
 
     useEffect(() => {
         if (!show) return;
 
         let active = true;
         setLoadingPatients(true);
+        setOrderSearch("");
         setErrorMessage(null);
         fetchCompletedTestPatients()
             .then((list) => {
@@ -83,6 +109,10 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
         };
     }, [show]);
 
+    /**
+     * Populates notification form fields from a selected doctor-approved order.
+     * @param {Object} found Selected approved order payload.
+     */
     const applyPatientSelection = (found) => {
         if (!found) return;
         setTestOrderId(found.testOrderId || "");
@@ -97,13 +127,14 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
         setMessage(`Kính gửi quý khách ${found.patientName}, kết quả xét nghiệm đơn ${found.testOrderId} (${found.testPackageName || 'Xét nghiệm lâm sàng'}) đã được Bác sĩ phê duyệt y khoa và sẵn sàng để xem chi tiết.${found.conclusionNotes ? ' Kết luận: ' + found.conclusionNotes : ''}`);
     };
 
-    const handleSelectCompletedPatient = (e) => {
-        const val = e.target.value;
-        setSelectedCompletedKey(val);
-        const found = completedPatients.find((p, idx) => buildItemKey(p, idx) === val);
-        if (found) {
-            applyPatientSelection(found);
-        }
+    /**
+     * Handles clicking an approved order card in the searchable picker list.
+     * @param {Object} item Approved test order item.
+     * @param {string} key Stable item key.
+     */
+    const handleSelectCompletedItem = (item, key) => {
+        setSelectedCompletedKey(key);
+        applyPatientSelection(item);
     };
 
     const handleSubmit = async (e) => {
@@ -177,39 +208,160 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                                 </div>
                             )}
 
-                            <div className="p-3 rounded border mb-4 bg-light shadow-xs border-primary-subtle">
-                                <div className="d-flex justify-content-between align-items-center mb-2">
+                            <div className="p-3 rounded-4 border mb-4" style={{ backgroundColor: "#F8FAFC", borderColor: "#E2E8F0" }}>
+                                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                                     <label className="form-label text-primary fw-bold small mb-0 d-flex align-items-center gap-2">
-                                        <UserCheck className="fs-5" size="1em" />
-                                        <span>Chọn Đơn Xét Nghiệm Bác Sĩ Đã Duyệt Kết Quả</span>
+                                        <UserCheck size={16} />
+                                        <span>Chọn đơn xét nghiệm đã duyệt kết quả</span>
                                     </label>
-                                    {loadingPatients && (
+                                    {loadingPatients ? (
                                         <div className="d-flex align-items-center gap-1 text-muted small">
                                             <span className="spinner-border spinner-border-sm text-primary" role="status"></span>
-                                            <span>Đang tải từ database...</span>
+                                            <span>Đang tải...</span>
                                         </div>
+                                    ) : (
+                                        <span
+                                            className="fw-semibold"
+                                            style={{
+                                                fontSize: "12px",
+                                                color: "#1D4ED8",
+                                                backgroundColor: "#EFF6FF",
+                                                border: "1px solid #BFDBFE",
+                                                borderRadius: "9999px",
+                                                padding: "2px 10px"
+                                            }}
+                                        >
+                                            {filteredCompletedOrders.length} / {completedPatients.length} đơn
+                                        </span>
                                     )}
                                 </div>
-                                <select
-                                    className="form-select border-primary fw-semibold"
-                                    value={selectedCompletedKey}
-                                    onChange={handleSelectCompletedPatient}
-                                    disabled={loadingPatients}
+
+                                {completedPatients.length > 0 && (
+                                    <div className="input-group mb-3">
+                                        <span
+                                            className="input-group-text bg-white text-muted"
+                                            style={{
+                                                borderColor: "#CBD5E1",
+                                                borderRight: 0,
+                                                borderRadius: "12px 0 0 12px",
+                                                paddingLeft: "14px",
+                                                paddingRight: "8px",
+                                                height: "42px"
+                                            }}
+                                        >
+                                            <Search size={16} />
+                                        </span>
+                                        <input
+                                            type="text"
+                                            className="form-control bg-white shadow-none"
+                                            style={{
+                                                borderColor: "#CBD5E1",
+                                                borderLeft: 0,
+                                                borderRadius: "0 12px 12px 0",
+                                                paddingLeft: "6px",
+                                                height: "42px",
+                                                fontSize: "14px"
+                                            }}
+                                            placeholder="Tìm nhanh theo tên bệnh nhân, mã đơn, barcode hoặc gói xét nghiệm..."
+                                            value={orderSearch}
+                                            onChange={(e) => setOrderSearch(e.target.value)}
+                                        />
+                                    </div>
+                                )}
+
+                                <div
+                                    className="d-flex flex-column gap-2 pe-1"
+                                    style={{ maxHeight: "230px", overflowY: "auto" }}
                                 >
-                                    {completedPatients.length === 0 ? (
-                                        <option value="">{loadingPatients ? "Đang tải dữ liệu..." : "Chưa có đơn xét nghiệm nào được Bác sĩ duyệt kết quả"}</option>
+                                    {loadingPatients ? (
+                                        <div className="text-center py-3 text-muted small bg-white rounded-3 border">
+                                            Đang tải danh sách đơn xét nghiệm đã được Bác sĩ duyệt...
+                                        </div>
+                                    ) : filteredCompletedOrders.length === 0 ? (
+                                        <div className="text-center py-3 text-muted small bg-white rounded-3 border">
+                                            {completedPatients.length === 0
+                                                ? "Chưa có đơn xét nghiệm nào được Bác sĩ duyệt kết quả."
+                                                : "Không tìm thấy đơn xét nghiệm phù hợp với từ khóa."}
+                                        </div>
                                     ) : (
-                                        completedPatients.map((item, idx) => (
-                                            <option key={buildItemKey(item, idx)} value={buildItemKey(item, idx)}>
-                                                [{item.patientId}] {item.patientName} • Đơn: {item.testOrderId} • Mẫu: {item.specimenBarcode || '—'} • {item.testPackageName || 'Xét nghiệm'} (Bác sĩ đã duyệt)
-                                            </option>
-                                        ))
+                                        filteredCompletedOrders.map(({ item, key }) => {
+                                            const isSelected = selectedCompletedKey === key;
+                                            return (
+                                                <button
+                                                    key={key}
+                                                    type="button"
+                                                    onClick={() => handleSelectCompletedItem(item, key)}
+                                                    className="w-100 text-start px-3 py-2 rounded-3"
+                                                    style={{
+                                                        cursor: "pointer",
+                                                        backgroundColor: isSelected ? "#EFF6FF" : "#FFFFFF",
+                                                        border: isSelected ? "1.5px solid #2563EB" : "1px solid #E2E8F0",
+                                                        boxShadow: isSelected ? "0 0 0 2px rgba(37, 99, 235, 0.1)" : "none",
+                                                        transition: "border-color 0.15s ease, background-color 0.15s ease"
+                                                    }}
+                                                >
+                                                    <div className="d-flex align-items-center justify-content-between gap-2">
+                                                        <div className="d-flex flex-wrap align-items-center gap-2 min-w-0">
+                                                            <span className="fw-bold text-dark" style={{ fontSize: "13.5px" }}>
+                                                                {item.patientName}
+                                                            </span>
+                                                            <span
+                                                                className="font-monospace"
+                                                                style={{
+                                                                    fontSize: "11px",
+                                                                    color: "#475569",
+                                                                    backgroundColor: "#F1F5F9",
+                                                                    border: "1px solid #E2E8F0",
+                                                                    borderRadius: "6px",
+                                                                    padding: "1px 7px"
+                                                                }}
+                                                            >
+                                                                {item.patientId}
+                                                            </span>
+                                                            <span
+                                                                className="font-monospace fw-semibold"
+                                                                style={{
+                                                                    fontSize: "11px",
+                                                                    color: "#1D4ED8",
+                                                                    backgroundColor: "#FFFFFF",
+                                                                    border: "1px solid #BFDBFE",
+                                                                    borderRadius: "6px",
+                                                                    padding: "1px 7px"
+                                                                }}
+                                                            >
+                                                                {item.testOrderId}
+                                                            </span>
+                                                        </div>
+                                                        {isSelected && (
+                                                            <span
+                                                                className="d-inline-flex align-items-center gap-1 fw-semibold flex-shrink-0"
+                                                                style={{
+                                                                    fontSize: "11px",
+                                                                    color: "#FFFFFF",
+                                                                    backgroundColor: "#2563EB",
+                                                                    borderRadius: "9999px",
+                                                                    padding: "2px 9px"
+                                                                }}
+                                                            >
+                                                                <CheckCircle2 size={12} /> Đang chọn
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <div className="d-flex align-items-center justify-content-between gap-3 mt-1" style={{ fontSize: "12px" }}>
+                                                        <span className="text-dark text-truncate" style={{ minWidth: 0 }} title={item.testPackageName || "Xét nghiệm lâm sàng"}>
+                                                            {item.testPackageName || "Xét nghiệm lâm sàng"}
+                                                        </span>
+                                                        {item.patientEmail && (
+                                                            <span className="text-muted d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0">
+                                                                <Mail size={12} /> {item.patientEmail}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </button>
+                                            );
+                                        })
                                     )}
-                                </select>
-                                <small className="text-muted d-block mt-2">
-                                    <CheckCircle2 className="text-success me-1" size="1em" />
-                                    Chỉ hiển thị các đơn xét nghiệm đã được Bác sĩ phê duyệt kết quả trong cơ sở dữ liệu để gửi thông báo qua Email cho bệnh nhân.
-                                </small>
+                                </div>
                             </div>
 
                             <div className="row g-3 mb-3">
@@ -277,7 +429,7 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
                             <div className="row g-3 mb-3">
                                 <div className="col-12 col-md-6">
                                     <label className="form-label text-dark fw-semibold small">
-                                        Số Điện Thoại (SMS)
+                                        Số Điện Thoại
                                     </label>
                                     <input
                                         type="tel"

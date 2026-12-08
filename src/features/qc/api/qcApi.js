@@ -208,15 +208,23 @@ export async function fetchLeveyJenningsData(lotId) {
 }
 
 /**
- * Sign off on corrective action for an out-of-control run.
+ * Sign off on corrective action (CAPA) for an out-of-control run (Manager only — BR-098).
+ * @param {string} runId QC run identifier.
+ * @param {Object} dto Payload containing operatorName and correctiveAction (min 10 chars).
+ * @returns {Promise<Object>} Updated QC evaluation result.
  */
 export async function signoffCorrectiveAction(runId, dto) {
     if (!dto.operatorName?.trim()) throw new Error("Họ tên nhân viên ký duyệt không được để trống.");
-    if (!dto.correctiveAction?.trim()) throw new Error("Ghi chú biện pháp khắc phục không được để trống.");
+    if (!dto.correctiveAction?.trim() || dto.correctiveAction.trim().length < 10) {
+        throw new Error("Ghi chú biện pháp khắc phục (CAPA) phải đạt tối thiểu 10 ký tự.");
+    }
 
     const api = await getApi();
     try {
-        const res = await api.post(`/qc/runs/${runId}/signoff`, dto);
+        const res = await api.post(`/qc/runs/${runId}/signoff`, {
+            operatorName: dto.operatorName.trim(),
+            correctiveAction: dto.correctiveAction.trim()
+        });
         if (res.data?.success && res.data?.data) {
             return res.data.data;
         }

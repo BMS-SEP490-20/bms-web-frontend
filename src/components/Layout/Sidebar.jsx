@@ -62,7 +62,7 @@ const MENU_SECTIONS = [
       { id: 'mgr-approval', path: '/laboratory/verify-results', label: 'Thẩm Định Kỹ Thuật', icon: CheckCircle2, roles: [MANAGER] },
       { id: 'mgr-biochem', path: '/laboratory/biochemical-results', label: 'Tra Cứu Kết Quả Sinh Hóa & XN', icon: Search, roles: [MANAGER] },
       { id: 'mgr-qc', path: '/qc/management', label: 'Kiểm Soát Chất Lượng (QC)', icon: FlaskConical, roles: [MANAGER] },
-      { id: 'mgr-qc-flags', path: '/manager/qc-flags', label: 'Cảnh Báo Vi Phạm Westgard', icon: AlertTriangle, roles: [MANAGER] },
+      { id: 'mgr-qc-flags', path: '/manager/qc-flags', label: 'Cảnh Báo & Khóa Máy (QC)', icon: AlertTriangle, roles: [MANAGER] },
       { id: 'mgr-schedule', path: '/manage/schedule', label: 'Phân Bổ & Xếp Lịch Ca Trực', icon: Clock, roles: [MANAGER] },
       { id: 'mgr-patients', path: '/patients', label: 'Hồ Sơ Bệnh Nhân', icon: Users, roles: [MANAGER] }
     ]
@@ -107,8 +107,8 @@ const MENU_SECTIONS = [
     category: 'Kiểm Soát Chất Lượng & IoT',
     roles: [LAB],
     items: [
-      { id: 'lab-qc', path: '/laboratory/qc', label: 'Nội Kiểm Westgard (IQC)', icon: FlaskConical, roles: [LAB] },
-      { id: 'lab-qc-flags', path: '/laboratory/qc-flags', label: 'Cảnh Báo Vi Phạm QC', icon: AlertTriangle, roles: [LAB] },
+      { id: 'lab-qc', path: '/laboratory/qc', label: 'Kiểm Soát Chất Lượng (IQC)', icon: FlaskConical, roles: [LAB] },
+      { id: 'lab-qc-flags', path: '/laboratory/qc-flags', label: 'Cảnh Báo & Khóa Máy (QC)', icon: AlertTriangle, roles: [LAB] },
       { id: 'lab-iot-monitor', path: '/iot/monitor', label: 'Giám Sát Nhiệt Độ IoT', icon: HeartPulse, roles: [LAB] }
     ]
   },

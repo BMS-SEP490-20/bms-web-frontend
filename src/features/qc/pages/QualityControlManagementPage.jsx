@@ -45,6 +45,24 @@ function normalizeRole(role) {
     return String(role || "").trim().toLowerCase();
 }
 
+/**
+ * Formats a raw Westgard rule code into a plain-Vietnamese clinical label.
+ * @param {string} rule Raw Westgard rule identifier (e.g. "1_3s", "1_2s").
+ * @returns {string} Readable rule label.
+ */
+function formatRuleLabel(rule) {
+    const r = String(rule || "").replace(/^Westgard_/i, "").toLowerCase();
+    const map = {
+        "1_2s": "1-2s · Lệch nhẹ",
+        "1_3s": "1-3s · Khóa máy",
+        "2_2s": "2-2s · Lệch hệ thống",
+        "r_4s": "R-4s · Sai số ngẫu nhiên",
+        "4_1s": "4-1s · Xu hướng lệch",
+        "10_x": "10x · Lệch chuỗi dài"
+    };
+    return map[r] || rule;
+}
+
 function formatWestgardStatus(status) {
     const s = String(status || "").toUpperCase();
     if (s === "PASS") return { label: "Đạt chuẩn", cls: "bg-success-subtle text-success border border-success-subtle" };
@@ -497,7 +515,7 @@ export default function QualityControlManagementPage() {
                     }`}
                     onClick={() => setActiveTab("flags")}
                 >
-                    <AlertTriangle size={15} /> Cảnh báo Westgard ({flags.length})
+                    <AlertTriangle size={15} /> Cảnh báo &amp; Khóa máy ({flags.length})
                     {lockedFlagsCount > 0 && (
                         <span className="badge bg-danger rounded-pill">{lockedFlagsCount} khóa</span>
                     )}
@@ -789,9 +807,10 @@ export default function QualityControlManagementPage() {
 
             {activeTab === "flags" && (
                 <div className="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
-                    <div className="px-3 py-2 border-bottom bg-light d-flex align-items-center justify-content-between">
+                    <div className="px-3 py-2 border-bottom bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <h2 className="h6 fw-bold mb-0 text-dark">
-                            Lịch sử cảnh báo Westgard ({flags.length})
+                            Lịch sử cảnh báo sai lệch &amp; Khóa máy ({flags.length})
+                            <span className="text-muted fw-normal small ms-2">(Quy tắc Westgard)</span>
                         </h2>
                         <span className="text-muted small">Quyền mở khóa máy: chỉ Manager (BR-098)</span>
                     </div>
@@ -799,7 +818,7 @@ export default function QualityControlManagementPage() {
                     {flags.length === 0 ? (
                         <div className="text-center py-5 text-muted small">
                             <CheckCircle2 size={32} className="text-success opacity-75 mb-2" />
-                            <div>Không có cảnh báo vi phạm Westgard nào.</div>
+                            <div>Không có cảnh báo sai lệch hoặc khóa máy nào.</div>
                         </div>
                     ) : (
                         <>
@@ -836,7 +855,7 @@ export default function QualityControlManagementPage() {
                                                 </td>
                                                 <td className="text-center">
                                                     {(Array.isArray(flag.violatedRules) ? flag.violatedRules : []).map((r) => (
-                                                        <span key={r} className="badge bg-dark me-1">{r}</span>
+                                                        <span key={r} className="badge bg-dark me-1">{formatRuleLabel(r)}</span>
                                                     ))}
                                                 </td>
                                                 <td className="text-center">
@@ -1215,8 +1234,11 @@ export default function QualityControlManagementPage() {
                                     </div>
 
                                     <div className="mb-2">
-                                        <label className="form-label small fw-semibold text-dark">
-                                            Biện pháp khắc phục đã thực hiện <span className="text-danger">*</span>
+                                        <label className="form-label small fw-semibold text-dark d-flex justify-content-between">
+                                            <span>Biện pháp khắc phục đã thực hiện <span className="text-danger">*</span></span>
+                                            <span className="text-muted fw-normal">
+                                                {correctiveActionNotes.trim().length}/10 ký tự tối thiểu
+                                            </span>
                                         </label>
                                         <textarea
                                             className="form-control form-control-sm"
@@ -1244,7 +1266,7 @@ export default function QualityControlManagementPage() {
                                     <button
                                         type="submit"
                                         className="btn btn-sm btn-danger rounded-pill px-4 fw-semibold"
-                                        disabled={isSigningOff}
+                                        disabled={isSigningOff || correctiveActionNotes.trim().length < 10}
                                     >
                                         {isSigningOff ? "Đang xử lý..." : "Xác nhận mở khóa máy"}
                                     </button>

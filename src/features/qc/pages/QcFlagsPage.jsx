@@ -192,24 +192,46 @@ const QcFlagsPage = () => {
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
+    const observed = Number(createForm.observedValue);
+    const target = Number(createForm.targetValue);
+    const lower = Number(createForm.lowerLimit);
+    const upper = Number(createForm.upperLimit);
+
+    if (!createForm.parameter?.trim() || !createForm.analyzerId?.trim() || !createForm.unit?.trim()) {
+      setAlertMsg({ type: 'warning', text: 'Vui lòng nhập đầy đủ Chỉ số, Mã máy phân tích và Đơn vị đo.' });
+      return;
+    }
+    if (!Number.isFinite(observed) || observed < 0 || observed > 100000) {
+      setAlertMsg({ type: 'warning', text: 'Giá trị đo thực tế phải nằm trong khoảng 0 đến 100.000.' });
+      return;
+    }
+    if (!Number.isFinite(target) || target < 0.001 || target > 100000) {
+      setAlertMsg({ type: 'warning', text: 'Giá trị đích phải nằm trong khoảng 0.001 đến 100.000.' });
+      return;
+    }
+    if (!Number.isFinite(lower) || !Number.isFinite(upper) || lower < 0 || upper > 100000 || (upper > 0 && lower >= upper)) {
+      setAlertMsg({ type: 'warning', text: 'Giới hạn dưới phải nhỏ hơn giới hạn trên (và nằm trong 0 – 100.000).' });
+      return;
+    }
+
     try {
       setSubmitting(true);
       const payload = {
         ...createForm,
-        observedValue: parseFloat(createForm.observedValue) || 0,
-        targetValue: parseFloat(createForm.targetValue) || 0,
-        lowerLimit: parseFloat(createForm.lowerLimit) || 0,
-        upperLimit: parseFloat(createForm.upperLimit) || 0,
+        observedValue: observed,
+        targetValue: target,
+        lowerLimit: lower,
+        upperLimit: upper,
         triggeredBy: user?.fullName || 'KTV. ' + (user?.username || 'Phòng Lab')
       };
 
       const res = await qcFlagService.createFlag(payload);
       if (res.success) {
-        setAlertMsg({ type: 'success', text: 'Tạo cờ kiểm chuẩn QC thành công!' });
+        setAlertMsg({ type: 'success', text: 'Ghi nhận cảnh báo sai lệch QC thành công.' });
         setShowCreateModal(false);
         fetchFlags();
       } else {
-        setAlertMsg({ type: 'danger', text: res.message || 'Lỗi tạo cờ QC' });
+        setAlertMsg({ type: 'danger', text: res.message || 'Không thể ghi nhận cảnh báo QC.' });
       }
     } catch (err) {
       setAlertMsg({ type: 'danger', text: err.message });
@@ -221,15 +243,22 @@ const QcFlagsPage = () => {
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!selectedFlag) return;
+    if ((editForm.status === 'RESOLVED' || editForm.status === 'DISMISSED') && (editForm.resolutionNotes || '').trim().length < 10) {
+      setAlertMsg({ type: 'warning', text: 'Vui lòng nhập ghi chú biện pháp khắc phục tối thiểu 10 ký tự trước khi đóng cảnh báo.' });
+      return;
+    }
     try {
       setSubmitting(true);
-      const res = await qcFlagService.updateFlag(selectedFlag.flagId, editForm);
+      const res = await qcFlagService.updateFlag(selectedFlag.flagId, {
+        ...editForm,
+        resolutionNotes: (editForm.resolutionNotes || '').trim()
+      });
       if (res.success) {
-        setAlertMsg({ type: 'success', text: 'Cập nhật và xử lý cờ QC thành công!' });
+        setAlertMsg({ type: 'success', text: 'Cập nhật xử lý cảnh báo QC thành công.' });
         setShowEditModal(false);
         fetchFlags();
       } else {
-        setAlertMsg({ type: 'danger', text: res.message || 'Lỗi cập nhật cờ QC' });
+        setAlertMsg({ type: 'danger', text: res.message || 'Không thể cập nhật cảnh báo QC.' });
       }
     } catch (err) {
       setAlertMsg({ type: 'danger', text: err.message });
@@ -307,9 +336,12 @@ const QcFlagsPage = () => {
   return (
     <div className="w-100">
 
-      <header className="bms-page-header">
+      <header className="bms-page-header mb-3">
         <div className="bms-page-header-content">
-          <h1 className="bms-page-title">Cảnh báo vi phạm Westgard (IQC)</h1>
+          <h1 className="bms-page-title mb-1">Cảnh báo &amp; Khóa máy (QC)</h1>
+          <p className="text-muted small mb-0">
+            Theo dõi cảnh báo sai lệch nội kiểm (quy tắc Westgard) và tình trạng khóa máy phân tích.
+          </p>
         </div>
         <div className="bms-page-actions">
               <Button
@@ -319,7 +351,7 @@ const QcFlagsPage = () => {
                 className="d-flex align-items-center gap-2 rounded-pill px-3 py-2"
               >
                 <FlaskConical  size="1em"/>
-                <span>Mở nội kiểm IQC</span>
+                <span>Mở biểu đồ IQC</span>
               </Button>
               {canWriteManualFlags && (
                 <Button
@@ -327,10 +359,9 @@ const QcFlagsPage = () => {
                   onClick={() => setShowCreateModal(true)}
                   className="d-flex align-items-center gap-2 rounded-pill px-3 py-2 shadow-sm"
                   style={{ backgroundColor: '#1E60E6', borderColor: '#1E60E6' }}
-                  title="Chỉ dùng khi KTV Lab ghi tay sự cố — bình thường cờ sinh từ trang IQC"
                 >
                   <Plus  size="1em"/>
-                  <span>Ghi tay sự cố</span>
+                  <span>Ghi nhận sự cố</span>
                 </Button>
               )}
               <Button
@@ -346,15 +377,6 @@ const QcFlagsPage = () => {
               </Button>
         </div>
       </header>
-
-      <Alert variant="light" className="border rounded-3 shadow-sm mb-3 d-flex align-items-start gap-2">
-        <Info className="text-primary mt-1 flex-shrink-0"  size="1em"/>
-        <div className="small mb-0">
-          <strong>Không thuộc luồng BN chính.</strong> Đây là bảng sự cố nội kiểm máy (IQC / Westgard) —
-          khi QC ngoài giới hạn thì xem/xử lý tại đây. Demo E2E: BN → lấy mẫu → nhập KQ → BS duyệt
-          <strong> không bắt buộc</strong> vào màn này.
-        </div>
-      </Alert>
 
       {loadError && (
         <Alert variant="danger" dismissible onClose={() => setLoadError(null)} className="rounded-3">

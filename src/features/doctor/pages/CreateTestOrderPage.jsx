@@ -2402,9 +2402,9 @@ export default function CreateTestOrderPage() {
                     <Send size={14} />
                     <span>
                       {additionalOnlyMode
-                        ? "Phát Hành Chỉ Định Bổ Sung & Gửi QR"
+                        ? "Phát hành chỉ định bổ sung & Chuyển thanh toán"
                         : selectedExtraTests.length > 0
-                          ? "Chuyển Lab & Gửi QR Phụ Thu"
+                          ? "Chuyển Lab & Thu phí bổ sung"
                           : "Ký & Chuyển Xuống Phòng Lab"}
                     </span>
                   </>

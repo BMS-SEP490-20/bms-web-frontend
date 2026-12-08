@@ -104,7 +104,8 @@ export default function AppointmentListPage() {
   const isPatient = roleId === ROLES.PATIENT;
   const isReceptionist = useMemo(() => hasRole(user, ROLES.RECEPTIONIST), [user]);
   const canBookAppointment = isPatient;
-  const checkInButtonLabel = isReceptionist ? 'Mã Check-in' : 'Chi tiết lịch hẹn';
+  const showCheckInColumn = isReceptionist || isPatient;
+  const checkInButtonLabel = isReceptionist ? 'Mã Check-in' : 'Xem mã QR';
 
   const [appointments, setAppointments] = useState([]);
   const [addonOrders, setAddonOrders] = useState([]);
@@ -474,21 +475,21 @@ export default function AppointmentListPage() {
                 <th>Hình thức</th>
                 <th>Địa điểm</th>
                 <th className="text-center">Trạng thái</th>
-                <th className="text-center">Mã check-in</th>
+                {showCheckInColumn && <th className="text-center">Mã check-in</th>}
                 <th className="text-center">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-4">
+                  <td colSpan={showCheckInColumn ? 8 : 7} className="text-center py-4">
                     <Spinner animation="border" variant="primary" size="sm" className="me-2" />
                     <span className="text-muted small">Đang tải danh sách lịch hẹn...</span>
                   </td>
                 </tr>
               ) : appointments.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-5">
+                  <td colSpan={showCheckInColumn ? 8 : 7} className="text-center py-5">
                     <div className="fw-semibold text-secondary mb-1">
                       {isPatient ? 'Chưa có lịch hẹn trong khoảng thời gian này' : 'Không tìm thấy lịch hẹn phù hợp'}
                     </div>
@@ -579,43 +580,45 @@ export default function AppointmentListPage() {
                       <td className="text-center">
                         {renderStatusBadge(apt.status)}
                       </td>
-                      <td className="text-center">
-                        {isPaidOrConfirmed(apt.status) ? (
-                          <Button
-                            variant="outline-success"
-                            size="sm"
-                            className="rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1 fw-semibold"
-                            onClick={() => handleViewDetail(apt.appointmentId || apt.id)}
-                            title={isReceptionist ? 'Bấm để xem Mã QR & Check-in Tiếp Đón' : 'Xem chi tiết lịch hẹn'}
-                          >
-                            <QrCode className="text-success"  size="1em"/> {checkInButtonLabel}
-                          </Button>
-                        ) : isPending(apt.status) ? (
-                          <div className="d-inline-flex flex-column align-items-center gap-1">
-                            <span className="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2 py-1 small fw-semibold">
-                              <Lock className="me-1"  size="1em"/> Chờ thanh toán
-                            </span>
-                            {apt.createdAt && (
-                              <span className="badge bg-danger-subtle text-danger rounded-pill font-monospace px-2 py-0.5" style={{ fontSize: '0.75rem' }}>
-                                <Clock className="me-1"  size="1em"/>
-                                {formatCountdown(getRemainingSeconds(apt.createdAt, now))}
+                      {showCheckInColumn && (
+                        <td className="text-center">
+                          {isPaidOrConfirmed(apt.status) ? (
+                            <Button
+                              variant="outline-success"
+                              size="sm"
+                              className="rounded-pill px-2.5 py-1 d-inline-flex align-items-center gap-1 fw-semibold"
+                              onClick={() => handleViewDetail(apt.appointmentId || apt.id)}
+                              title={isReceptionist ? 'Bấm để xem Mã QR & Check-in Tiếp Đón' : 'Bấm để xem Mã QR check-in'}
+                            >
+                              <QrCode className="text-success" size="1em" /> {checkInButtonLabel}
+                            </Button>
+                          ) : isPending(apt.status) ? (
+                            <div className="d-inline-flex flex-column align-items-center gap-1">
+                              <span className="badge bg-warning-subtle text-warning-emphasis rounded-pill px-2 py-1 small fw-semibold">
+                                <Lock className="me-1" size="1em" /> Chờ thanh toán
                               </span>
-                            )}
-                          </div>
-                        ) : isCancelled(apt.status) ? (
-                          <Badge bg="light" text="muted" className="rounded-pill px-2 py-1">
-                            Đã hủy
-                          </Badge>
-                        ) : isNoShow(apt.status) ? (
-                          <Badge bg="light" text="muted" className="rounded-pill px-2 py-1">
-                            Vắng mặt
-                          </Badge>
-                        ) : (
-                          <Badge bg="light" text="muted" className="rounded-pill px-2 py-1">
-                            —
-                          </Badge>
-                        )}
-                      </td>
+                              {apt.createdAt && (
+                                <span className="badge bg-danger-subtle text-danger rounded-pill font-monospace px-2 py-0.5" style={{ fontSize: '0.75rem' }}>
+                                  <Clock className="me-1" size="1em" />
+                                  {formatCountdown(getRemainingSeconds(apt.createdAt, now))}
+                                </span>
+                              )}
+                            </div>
+                          ) : isCancelled(apt.status) ? (
+                            <Badge bg="light" text="muted" className="rounded-pill px-2 py-1">
+                              Đã hủy
+                            </Badge>
+                          ) : isNoShow(apt.status) ? (
+                            <Badge bg="light" text="muted" className="rounded-pill px-2 py-1">
+                              Vắng mặt
+                            </Badge>
+                          ) : (
+                            <Badge bg="light" text="muted" className="rounded-pill px-2 py-1">
+                              —
+                            </Badge>
+                          )}
+                        </td>
+                      )}
                       <td className="text-center">
                         <div className="d-inline-flex align-items-center justify-content-center gap-1.5 flex-wrap">
                           {isPending(apt.status) && (

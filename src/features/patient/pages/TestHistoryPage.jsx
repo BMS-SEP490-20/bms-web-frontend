@@ -569,9 +569,24 @@ export default function TestHistoryPage() {
                       )}
                     </td>
                     <td>
-                      <div className="fw-semibold text-dark" style={{ fontSize: 13 }}>
-                        {row.packageName || 'Chưa ghi nhận'}
+                      <div className="d-flex align-items-center gap-1.5 flex-wrap">
+                        <span className="fw-semibold text-dark" style={{ fontSize: 13 }}>
+                          {row.packageName || 'Chưa ghi nhận'}
+                        </span>
+                        {row.isAdditional && (
+                          <span
+                            className="badge rounded-pill px-2 py-0.5 fw-semibold"
+                            style={{ fontSize: 10.5, backgroundColor: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE' }}
+                          >
+                            Chỉ định bổ sung
+                          </span>
+                        )}
                       </div>
+                      {row.orderNumber && (
+                        <div className="text-muted font-monospace" style={{ fontSize: 11 }}>
+                          Phiếu: {row.orderNumber}
+                        </div>
+                      )}
                     </td>
                     <td className="text-muted font-monospace" style={{ fontSize: 12.5 }}>
                       {row.patientId}

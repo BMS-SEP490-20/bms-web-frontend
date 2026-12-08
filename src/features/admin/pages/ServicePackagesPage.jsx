@@ -24,6 +24,7 @@ import PackageDetailModal from "../components/PackageDetailModal.jsx";
 import "../../user-management/pages/RolesManagementPage.css";
 
 import { ROLES, hasRole, getStoredUser } from "../../../constants/roles";
+import PriceExceptionBadge from "../../../shared/components/PriceExceptionBadge";
 
 /**
  * Normalizes array payloads from diverse backend wrapper envelope formats.
@@ -353,7 +354,7 @@ export default function ServicePackagesPage({ onBack }) {
                                     <th>TÊN GÓI DỊCH VỤ</th>
                                     <th>MÔ TẢ &amp; CHỈ SỐ</th>
                                     <th className="bms-align-right" style={{ width: "160px" }}>ĐƠN GIÁ NIÊM YẾT</th>
-                                    <th className="bms-align-center" style={{ width: "140px" }}>TRẠNG THÁI</th>
+                                    <th className="bms-align-center" style={{ width: "165px", whiteSpace: "nowrap" }}>TRẠNG THÁI</th>
                                     <th className="bms-align-right" style={{ width: "130px" }}>THAO TÁC</th>
                                 </tr>
                             </thead>
@@ -413,9 +414,10 @@ export default function ServicePackagesPage({ onBack }) {
                                                 ) : (
                                                     <div className="fw-bold" style={{ color: '#1E60E6', fontSize: 15 }}>{formatMoney(pkg.price)}</div>
                                                 )}
+                                                <PriceExceptionBadge price={pkg.price} className="mt-1" />
                                             </td>
-                                            <td className="bms-align-center">
-                                                <span className={`bms-status-pill ${pkg.isActive ? "active" : "inactive"}`}>
+                                            <td className="bms-align-center" style={{ whiteSpace: "nowrap" }}>
+                                                <span className={`bms-status-pill ${pkg.isActive ? "active" : "inactive"}`} style={{ whiteSpace: "nowrap" }}>
                                                     <Circle size="1em" style={{ fontSize: "7px" }} />
                                                     {pkg.isActive ? "Đang Hoạt Động" : "Tạm Khóa"}
                                                 </span>

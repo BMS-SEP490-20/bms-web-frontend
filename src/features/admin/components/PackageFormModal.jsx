@@ -102,6 +102,29 @@ export default function PackageFormModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [newHighlight, setNewHighlight] = useState("");
+  const [priceExceptionAccepted, setPriceExceptionAccepted] = useState(false);
+
+  const MIN_PACKAGE_PRICE = 10000;
+  const MAX_PACKAGE_PRICE = 10000000;
+
+  const priceValidation = useMemo(() => {
+    const raw = String(form.price ?? "").trim();
+    if (!raw) return { validNumber: false, message: "", outOfRange: null };
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num <= 0) {
+      return { validNumber: false, message: "Số tiền phải là số dương", outOfRange: null };
+    }
+    if (num < 1000) {
+      return { validNumber: false, message: "Ít nhất phải từ 1,000 VNĐ", outOfRange: null };
+    }
+    if (num < MIN_PACKAGE_PRICE) {
+      return { validNumber: true, message: "", outOfRange: "BELOW_MIN", value: num };
+    }
+    if (num > MAX_PACKAGE_PRICE) {
+      return { validNumber: true, message: "", outOfRange: "ABOVE_MAX", value: num };
+    }
+    return { validNumber: true, message: "", outOfRange: null, value: num };
+  }, [form.price]);
 
   useEffect(() => {
     if (!open) return;
@@ -109,6 +132,7 @@ export default function PackageFormModal({
     setError("");
     setSearchCriteria("");
     setActiveTab("general");
+    setPriceExceptionAccepted(false);
 
     if (pkg) {
       const existingTests = Array.isArray(pkg.tests) ? pkg.tests : [];
@@ -166,6 +190,9 @@ export default function PackageFormModal({
 
   const setField = (field, val) => {
     setForm((prev) => ({ ...prev, [field]: val }));
+    if (field === "price") {
+      setPriceExceptionAccepted(false);
+    }
   };
 
   const toggleTest = (c) => {
@@ -230,8 +257,25 @@ export default function PackageFormModal({
       return;
     }
 
-    if (form.price === "" || Number(form.price) < 0) {
-      setError("Đơn giá niêm yết không hợp lệ.");
+    const rawPrice = String(form.price ?? "").trim();
+    const numPrice = Number(rawPrice);
+    if (rawPrice === "" || !Number.isFinite(numPrice) || numPrice <= 0) {
+      setError("Số tiền phải là số dương");
+      setActiveTab("general");
+      return;
+    }
+    if (numPrice < 1000) {
+      setError("Ít nhất phải từ 1,000 VNĐ");
+      setActiveTab("general");
+      return;
+    }
+
+    if (priceValidation.outOfRange && !priceExceptionAccepted) {
+      setError(
+        priceValidation.outOfRange === "BELOW_MIN"
+          ? "Vui lòng tích xác nhận 'Đây là mức giá dưới số tiền tối thiểu 10.000 VNĐ' trước khi lưu."
+          : "Vui lòng tích xác nhận 'Đây là mức giá vượt mức tối đa 10.000.000 VNĐ' trước khi lưu."
+      );
       setActiveTab("general");
       return;
     }
@@ -281,7 +325,33 @@ export default function PackageFormModal({
       } else {
         await createPackage(payload);
       }
-      onSaved();
+      if (priceValidation.outOfRange && priceExceptionAccepted) {
+        try {
+          const existing = JSON.parse(localStorage.getItem("bms_package_price_notices") || "[]");
+          const nextNotice = {
+            code: payload.code,
+            name: payload.name,
+            price: payload.price,
+            type: priceValidation.outOfRange,
+            message: "Admin đã tạo, xem, ký và chấp nhận mức giá",
+            signedAt: new Date().toISOString(),
+          };
+          const filtered = Array.isArray(existing)
+            ? existing.filter((x) => x.code !== payload.code)
+            : [];
+          localStorage.setItem("bms_package_price_notices", JSON.stringify([nextNotice, ...filtered]));
+        } catch { }
+      }
+      onSaved(
+        priceValidation.outOfRange && priceExceptionAccepted
+          ? {
+              code: payload.code,
+              name: payload.name,
+              price: payload.price,
+              message: "Admin đã tạo, xem, ký và chấp nhận mức giá",
+            }
+          : null
+      );
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -401,17 +471,58 @@ export default function PackageFormModal({
                     </Form.Label>
                     <InputGroup>
                       <Form.Control
-                        type="number"
-                        min={0}
-                        step={1000}
+                        type="text"
+                        inputMode="numeric"
                         required
-                        placeholder="1200000"
+                        placeholder="10.000 - 10.000.000"
                         value={form.price}
                         onChange={(e) => setField("price", e.target.value)}
+                        isInvalid={Boolean(priceValidation.message)}
                         style={{ minHeight: 42, fontWeight: "bold" }}
                       />
                       <InputGroup.Text>đ</InputGroup.Text>
                     </InputGroup>
+                    {priceValidation.message && (
+                      <div className="text-danger small fw-semibold mt-1">
+                        {priceValidation.message}
+                      </div>
+                    )}
+                    {!priceValidation.message && priceValidation.outOfRange === "BELOW_MIN" && (
+                      <div className="mt-2 p-2.5 rounded-3 border border-warning bg-warning bg-opacity-10">
+                        <div className="small fw-semibold text-dark mb-1">
+                          ⚠️ Đây là mức giá dưới số tiền tối thiểu 10.000 VNĐ
+                        </div>
+                        <Form.Check
+                          type="checkbox"
+                          id="confirm-below-min-price"
+                          checked={priceExceptionAccepted}
+                          onChange={(e) => setPriceExceptionAccepted(e.target.checked)}
+                          label={
+                            <span className="small fw-semibold text-dark">
+                              Đây là mức giá dưới số tiền tối thiểu 10.000 VNĐ (tôi đồng ý ký &amp; chấp nhận mức giá này)
+                            </span>
+                          }
+                        />
+                      </div>
+                    )}
+                    {!priceValidation.message && priceValidation.outOfRange === "ABOVE_MAX" && (
+                      <div className="mt-2 p-2.5 rounded-3 border border-warning bg-warning bg-opacity-10">
+                        <div className="small fw-semibold text-dark mb-1">
+                          ⚠️ Đây là mức giá vượt mức tối đa 10.000.000 VNĐ
+                        </div>
+                        <Form.Check
+                          type="checkbox"
+                          id="confirm-above-max-price"
+                          checked={priceExceptionAccepted}
+                          onChange={(e) => setPriceExceptionAccepted(e.target.checked)}
+                          label={
+                            <span className="small fw-semibold text-dark">
+                              Đây là mức giá vượt mức tối đa 10.000.000 VNĐ (tôi đồng ý ký &amp; chấp nhận mức giá này)
+                            </span>
+                          }
+                        />
+                      </div>
+                    )}
                   </Form.Group>
                 </Col>
 

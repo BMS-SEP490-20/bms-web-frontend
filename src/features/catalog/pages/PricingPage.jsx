@@ -16,9 +16,10 @@ import { searchTestPackages } from '../api/catalogApi';
 import { patientFeedbackService, buildPackageRatingsMap, lookupPackageRating } from '../../../services/patientFeedbackService';
 import PackageRatingPill from '../components/PackageRatingPill';
 import usePageTransition from '../../../shared/hooks/usePageTransition';
+import PriceExceptionBadge, { isPriceException } from '../../../shared/components/PriceExceptionBadge';
 import '../../home/landing-sections.css';
 
-export default function PricingPage() {
+export default function PricingPage({ embedded = false }) {
   const navigate = useNavigate();
   const [packages, setPackages] = useState([]);
   const [ratingsMap, setRatingsMap] = useState({});
@@ -92,9 +93,11 @@ export default function PricingPage() {
 
   return (
     <div style={{ backgroundColor: '#F8FAFC', minHeight: '100vh', fontFamily: 'var(--font-sans)' }}>
-      <div className="d-print-none">
-        <PortalNavbar />
-      </div>
+      {!embedded && (
+        <div className="d-print-none">
+          <PortalNavbar />
+        </div>
+      )}
 
       <div className={`bms-page-directional-content ${pageTransitionClass}`}>
 
@@ -368,72 +371,71 @@ export default function PricingPage() {
                     className="bms-pricing-row"
                   >
 
-                    <div className="d-flex align-items-center gap-3 flex-grow-1 min-w-0">
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono, monospace)',
-                          fontWeight: 700,
-                          fontSize: '12px',
-                          backgroundColor: item.type === 'PACKAGE' ? '#EEF4FD' : '#F1F5F9',
-                          color: item.type === 'PACKAGE' ? '#1E60E6' : '#475569',
-                          padding: '5px 12px',
-                          borderRadius: '9999px',
-                          letterSpacing: '0.02em',
-                          flexShrink: 0
-                        }}
-                      >
-                        {item.code}
-                      </span>
+                    <div className="d-flex flex-column gap-1.5 flex-grow-1 min-w-0">
+                      <div className="d-flex flex-wrap align-items-center gap-2">
+                        <span
+                          style={{
+                            fontFamily: 'var(--font-mono, monospace)',
+                            fontWeight: 700,
+                            fontSize: '12px',
+                            backgroundColor: item.type === 'PACKAGE' ? '#EEF4FD' : '#F1F5F9',
+                            color: item.type === 'PACKAGE' ? '#1E60E6' : '#475569',
+                            padding: '4px 12px',
+                            borderRadius: '9999px',
+                            letterSpacing: '0.02em',
+                            flexShrink: 0
+                          }}
+                        >
+                          {item.code}
+                        </span>
+                        {item.type === 'PACKAGE' && item.criteriaCount > 0 && (
+                          <Badge
+                            style={{
+                              backgroundColor: '#EEF4FD',
+                              color: '#1E60E6',
+                              fontWeight: 600,
+                              fontSize: '11px',
+                              padding: '4px 10px',
+                              borderRadius: '9999px',
+                              border: 'none'
+                            }}
+                          >
+                            Gói {item.criteriaCount} chỉ số
+                          </Badge>
+                        )}
+                        {item.type === 'PACKAGE' && (
+                          <PackageRatingPill ratingSummary={lookupPackageRating(ratingsMap, item)} compact />
+                        )}
+                      </div>
 
-                      <div className="min-w-0">
-                        <div className="d-flex flex-wrap align-items-center gap-2">
-                          <span className="fw-bold text-dark" style={{ fontSize: '15px', letterSpacing: '-0.01em' }}>
-                            {item.name}
+                      <div className="fw-bold text-dark" style={{ fontSize: '15.5px', letterSpacing: '-0.01em', lineHeight: 1.35 }}>
+                        {item.name}
+                      </div>
+
+                      <div className="d-flex flex-wrap align-items-center gap-3 small text-muted" style={{ fontSize: '12.5px' }}>
+                        {item.category && (
+                          <span className="d-flex align-items-center gap-1.5" style={{ color: '#475569', fontWeight: 550 }}>
+                            <span className="p-1 rounded-circle bg-primary" style={{ width: 5, height: 5 }}></span>
+                            {item.category}
                           </span>
-                          {item.type === 'PACKAGE' && item.criteriaCount > 0 && (
-                            <Badge
-                              style={{
-                                backgroundColor: '#EEF4FD',
-                                color: '#1E60E6',
-                                fontWeight: 600,
-                                fontSize: '11px',
-                                padding: '4px 10px',
-                                borderRadius: '9999px',
-                                border: 'none'
-                              }}
-                            >
-                              Gói {item.criteriaCount} chỉ số
-                            </Badge>
-                          )}
-                          {item.type === 'PACKAGE' && (
-                            <PackageRatingPill ratingSummary={lookupPackageRating(ratingsMap, item)} compact />
-                          )}
-                        </div>
-                        <div className="d-flex flex-wrap align-items-center gap-3 mt-1 small text-muted" style={{ fontSize: '12.5px' }}>
-                          {item.category && (
-                            <span className="d-flex align-items-center gap-1.5" style={{ color: '#475569', fontWeight: 550 }}>
-                              <span className="p-1 rounded-circle bg-primary" style={{ width: 5, height: 5 }}></span>
-                              {item.category}
-                            </span>
-                          )}
-                          {item.sampleTube && (
-                            <span className="d-flex align-items-center gap-1" style={{ color: '#64748B' }}>
-                              <FaVial style={{ color: '#1E60E6', fontSize: '11px' }} />
-                              <span>{item.sampleTube}</span>
-                            </span>
-                          )}
-                          {item.tat && (
-                            <span className="d-flex align-items-center gap-1" style={{ color: '#64748B' }}>
-                              <FaClock style={{ color: '#94A3B8', fontSize: '11px' }} />
-                              <span>{item.tat}</span>
-                            </span>
-                          )}
-                          {item.unit && (
-                            <span style={{ color: '#94A3B8' }}>
-                              Đơn vị: {item.unit}
-                            </span>
-                          )}
-                        </div>
+                        )}
+                        {item.sampleTube && (
+                          <span className="d-flex align-items-center gap-1" style={{ color: '#64748B' }}>
+                            <FaVial style={{ color: '#1E60E6', fontSize: '11px' }} />
+                            <span>{item.sampleTube}</span>
+                          </span>
+                        )}
+                        {item.tat && (
+                          <span className="d-flex align-items-center gap-1" style={{ color: '#64748B' }}>
+                            <FaClock style={{ color: '#94A3B8', fontSize: '11px' }} />
+                            <span>{item.tat}</span>
+                          </span>
+                        )}
+                        {item.unit && (
+                          <span style={{ color: '#94A3B8' }}>
+                            Đơn vị: {item.unit}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -442,9 +444,13 @@ export default function PricingPage() {
                         <div className="fw-bold font-monospace" style={{ fontSize: '16.5px', color: '#0F172A', letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
                           {Number(item.price).toLocaleString('vi-VN')} ₫
                         </div>
-                        <div className="text-muted" style={{ fontSize: '11px' }}>
-                          Đã gồm VAT &amp; vật tư
-                        </div>
+                        {isPriceException(item.price) ? (
+                          <PriceExceptionBadge price={item.price} className="mt-1" style={{ fontSize: '11px' }} />
+                        ) : (
+                          <div className="text-muted" style={{ fontSize: '11px' }}>
+                            Đã gồm VAT &amp; vật tư
+                          </div>
+                        )}
                       </div>
 
                       <div className="d-flex align-items-center gap-2">

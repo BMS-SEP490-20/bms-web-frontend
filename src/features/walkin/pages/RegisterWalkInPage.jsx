@@ -1,3 +1,10 @@
+/**
+ * @file RegisterWalkInPage.jsx
+ * @description Walk-in patient registration and counter queue ticket issuance page (UC26).
+ * Enforces ISO 15189:2022 & Project 06 (CCCD 12-digit) identity verification, real-time duplicate
+ * lookup across CCCD/phone/email, clinical pre-sampling checklist, and K80 thermal queue slip printing.
+ */
+
 import '../walkin.css';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -24,7 +31,10 @@ const emptyForm = {
 };
 
 /**
- * UC26 – Tiếp nhận khách vãng lai & Đăng ký hồ sơ tại quầy (ISO 15189:2022 & Đề án 06 BYT).
+ * Walk-in patient intake and counter registration component (UC26).
+ * @param {Object} props Component props.
+ * @param {Function} [props.onSuccess] Optional callback invoked after a walk-in patient profile is created.
+ * @returns {JSX.Element} Rendered walk-in registration workflow.
  */
 export function RegisterWalkInPage({ onSuccess }) {
   const navigate = useNavigate();
@@ -55,6 +65,12 @@ export function RegisterWalkInPage({ onSuccess }) {
   const [activePatientData, setActivePatientData] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
 
+  /**
+   * Validates a single walk-in registration field against clinic identity and age rules (18+ years, 12-digit CCCD, VN mobile format).
+   * @param {string} key Form field key (`fullName`, `identityNumber`, `dateOfBirth`, `phone`, or `email`).
+   * @param {string} value Current raw field value.
+   * @returns {string|null} Localized Vietnamese validation error message, or `null` when valid.
+   */
   const validateField = (key, value) => {
     const val = (value || '').toString().trim();
     if (key === 'fullName') {
@@ -84,6 +100,10 @@ export function RegisterWalkInPage({ onSuccess }) {
     return null;
   };
 
+  /**
+   * Runs field-level validation across all required walk-in form fields.
+   * @returns {Record<string, string>} Map of field names to error messages (empty object when valid).
+   */
   const validateForm = () => {
     const errs = {};
     const fnErr = validateField('fullName', form.fullName);
@@ -282,6 +302,10 @@ export function RegisterWalkInPage({ onSuccess }) {
     }));
   };
 
+  /**
+   * Issues a walk-in sampling queue ticket for an already-registered patient matched during CCCD lookup.
+   * @returns {Promise<void>}
+   */
   const handleIssueTicketForExisting = async () => {
     if (!existingPatient) return;
     try {
@@ -409,6 +433,10 @@ export function RegisterWalkInPage({ onSuccess }) {
     }
   };
 
+  /**
+   * Issues a walk-in sampling queue ticket for the newly registered patient and opens the K80 thermal slip preview.
+   * @returns {Promise<void>}
+   */
   const handleIssueWalkInTicket = async () => {
     const pt = activePatientData || result;
     if (!pt) return;
@@ -432,6 +460,9 @@ export function RegisterWalkInPage({ onSuccess }) {
     }
   };
 
+  /**
+   * Resets the walk-in intake form, duplicate-lookup sequence guards, and issued ticket state for the next patient.
+   */
   const handleResetAll = () => {
     reset();
     cccdSeqRef.current += 1;

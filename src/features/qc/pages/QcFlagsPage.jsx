@@ -23,7 +23,12 @@ import { ROLES, getStoredUser, hasRole } from '../../../constants/roles';
 import { qcFlagService } from '../../../services/qcFlagService';
 import { fetchQcFlags as fetchIqcWestgardFlags } from '../api/qcApi';
 
-/** Map IQC Westgard run violations (/qc/flags) → shape dùng bởi QcFlagsPage. */
+/**
+ * Adapts an IQC Westgard violation run returned by `/qc/flags` into the unified flag row shape
+ * rendered alongside manual QC flags on `QcFlagsPage`.
+ * @param {Object} run Raw `QcEvaluationResultDto` item from the Westgard engine.
+ * @returns {Object} Normalized QC flag view-model tagged with `source: 'iqc-run'`.
+ */
 function mapIqcRunToFlag(run) {
   const rules = Array.isArray(run.violatedRules) ? run.violatedRules : [];
   const primaryRule = rules.find((r) => r !== '1_2s') || rules[0] || '1_3s';
@@ -55,6 +60,12 @@ function mapIqcRunToFlag(run) {
   };
 }
 
+/**
+ * QC Flags & Analyzer Lock Alerts management page (UC95, UC115–UC118).
+ * Aggregates manual analyzer flags with live Westgard IQC rejections, supporting role-gated
+ * creation (Lab Staff), CAPA resolution updates, and deletion.
+ * @returns {JSX.Element} Rendered QC flags management page.
+ */
 const QcFlagsPage = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -104,6 +115,10 @@ const QcFlagsPage = () => {
     resolvedBy: user?.fullName || user?.username || 'KTV Lab'
   });
 
+  /**
+   * Loads manual QC flags, aggregate statistics, and active Westgard IQC run violations in parallel.
+   * @returns {Promise<void>}
+   */
   const fetchFlags = useCallback(async () => {
     try {
       setLoading(true);
@@ -190,6 +205,11 @@ const QcFlagsPage = () => {
     fetchFlags();
   }, [fetchFlags]);
 
+  /**
+   * Validates clinical measurement bounds and creates a new manual QC flag alert.
+   * @param {React.FormEvent<HTMLFormElement>} e Form submit event.
+   * @returns {Promise<void>}
+   */
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     const observed = Number(createForm.observedValue);
@@ -240,6 +260,11 @@ const QcFlagsPage = () => {
     }
   };
 
+  /**
+   * Submits resolution status and CAPA notes (minimum 10 characters when closing) for the selected QC flag.
+   * @param {React.FormEvent<HTMLFormElement>} e Form submit event.
+   * @returns {Promise<void>}
+   */
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!selectedFlag) return;
@@ -267,6 +292,10 @@ const QcFlagsPage = () => {
     }
   };
 
+  /**
+   * Permanently deletes the selected manual QC flag and refreshes the table.
+   * @returns {Promise<void>}
+   */
   const handleDeleteSubmit = async () => {
     if (!selectedFlag) return;
     try {
@@ -286,6 +315,10 @@ const QcFlagsPage = () => {
     }
   };
 
+  /**
+   * Opens the CAPA resolution modal pre-populated with the selected flag's current status and notes.
+   * @param {Object} flag Selected QC flag row item.
+   */
   const openEditModal = (flag) => {
     setSelectedFlag(flag);
     setEditForm({
@@ -297,6 +330,10 @@ const QcFlagsPage = () => {
     setShowEditModal(true);
   };
 
+  /**
+   * Opens the delete confirmation modal for the specified QC flag.
+   * @param {Object} flag Target QC flag to delete.
+   */
   const openDeleteModal = (flag) => {
     setSelectedFlag(flag);
     setShowDeleteModal(true);

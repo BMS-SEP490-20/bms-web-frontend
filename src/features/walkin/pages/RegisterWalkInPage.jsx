@@ -465,210 +465,246 @@ export function RegisterWalkInPage({ onSuccess }) {
     const dobDisplay = formatIsoToDisplay(pt.dateOfBirth) || pt.dateOfBirth;
 
     return (
-      <div className="walkin-page container-fluid py-3" style={{ background: '#f1f5f9', minHeight: 'calc(100vh - 64px)' }}>
-        <div className="mx-auto" style={{ maxWidth: 480 }}>
+      <div className="walkin-page container-fluid py-4 px-3" style={{ background: '#F8FAFC', minHeight: 'calc(100vh - 64px)' }}>
+        <div className="mx-auto" style={{ maxWidth: 780 }}>
           <Card
-            className="border-0 shadow rounded-4 overflow-hidden bg-white"
-            style={{ borderRadius: '22px' }}
+            className="bg-white"
+            style={{
+              borderRadius: '20px',
+              border: '1px solid #E2E8F0',
+              boxShadow: '0 8px 28px rgba(15, 23, 42, 0.06)',
+              overflow: 'hidden',
+            }}
           >
-            {/* Mobile-style Compact Header */}
-            <div
-              className="px-3 py-3 text-white d-flex align-items-center justify-content-between"
-              style={{ background: 'linear-gradient(135deg, #059669 0%, #0D9488 100%)' }}
-            >
-              <div className="d-flex align-items-center gap-2">
-                <div
-                  className="rounded-circle d-flex align-items-center justify-content-center bg-white text-success shadow-sm flex-shrink-0"
-                  style={{ width: 38, height: 38, fontSize: '20px' }}
-                >
-                  <CheckCircle2 size="1em" />
-                </div>
-                <div>
-                  <div className="fw-bold text-white" style={{ fontSize: '1rem', lineHeight: 1.2 }}>
-                    {pt.isExisting ? 'Xác Nhận Tiếp Đón Thành Công' : 'Đăng Ký Hồ Sơ Thành Công'}
+            <Card.Body className="p-4 d-flex flex-column gap-3">
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 border-bottom">
+                <div className="d-flex align-items-center gap-3">
+                  <div
+                    className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                    style={{ width: 46, height: 46, backgroundColor: '#ECFDF5', color: '#059669' }}
+                  >
+                    <CheckCircle2 size={24} />
                   </div>
-                  <div className="text-white-50" style={{ fontSize: '11.5px' }}>
-                    Thẻ hồ sơ tiếp nhận điện tử • BMS Health
+                  <div>
+                    <h1 className="fw-bold text-dark mb-0" style={{ fontSize: '19px', lineHeight: 1.25 }}>
+                      {pt.isExisting ? 'Xác Nhận Tiếp Đón Thành Công' : 'Đăng Ký Hồ Sơ Thành Công'}
+                    </h1>
+                    <div className="text-muted small mt-1">
+                      Hồ sơ bệnh nhân vãng lai đã được ghi nhận trên hệ thống BMS
+                    </div>
                   </div>
                 </div>
-              </div>
-              <Badge
-                bg="light"
-                text="dark"
-                className="px-2.5 py-1.5 rounded-pill fw-semibold"
-                style={{ fontSize: '11px' }}
-              >
-                {pt.priority === 'HIGH' ? '🔥 Ưu Tiên' : '✅ Tiêu Chuẩn'}
-              </Badge>
-            </div>
 
-            <Card.Body className="p-3 d-flex flex-column gap-2.5">
-              {/* Patient Identity Summary Strip */}
-              <div
-                className="px-3 py-2.5 rounded-3 d-flex align-items-center justify-content-between"
-                style={{ background: '#F8FAFC', border: '1px solid #E2E8F0' }}
-              >
-                <div className="overflow-hidden">
-                  <div className="text-muted" style={{ fontSize: '11px' }}>Họ và tên bệnh nhân</div>
-                  <div className="fw-bold text-dark text-truncate" style={{ fontSize: '1rem' }}>
-                    {renderVal(pt.fullName, 'text-dark fw-bold')}
-                  </div>
-                </div>
-                <div className="text-end flex-shrink-0 ms-2">
-                  <div className="text-muted" style={{ fontSize: '11px' }}>Mã bệnh nhân</div>
-                  <div className="fw-bold text-primary font-monospace" style={{ fontSize: '0.95rem' }}>
-                    {renderVal(pt.patientId, 'text-primary fw-bold font-monospace')}
-                  </div>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <span
+                    className="font-monospace fw-bold"
+                    style={{
+                      fontSize: '13px',
+                      color: '#1E60E6',
+                      backgroundColor: '#EEF4FD',
+                      border: '1px solid #BFDBFE',
+                      borderRadius: '9999px',
+                      padding: '5px 14px',
+                    }}
+                  >
+                    {pt.patientId || '—'}
+                  </span>
+                  <span
+                    className="fw-semibold"
+                    style={{
+                      fontSize: '12.5px',
+                      color: pt.priority === 'HIGH' ? '#B45309' : '#047857',
+                      backgroundColor: pt.priority === 'HIGH' ? '#FEF3C7' : '#ECFDF5',
+                      border: pt.priority === 'HIGH' ? '1px solid #FCD34D' : '1px solid #A7F3D0',
+                      borderRadius: '9999px',
+                      padding: '5px 12px',
+                    }}
+                  >
+                    {pt.priority === 'HIGH' ? 'Ưu tiên' : 'Tiêu chuẩn'}
+                  </span>
                 </div>
               </div>
 
-              {/* Compact 2-Column Mobile Grid Details */}
               <div
-                className="px-3 py-2.5 rounded-3"
-                style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', fontSize: '12.5px' }}
+                className="p-3 p-md-4 rounded-4"
+                style={{ backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}
               >
-                <Row className="g-2">
-                  <Col xs={6}>
-                    <div className="text-muted" style={{ fontSize: '11px' }}>Số CCCD / VNeID</div>
-                    <div className="font-monospace">{renderVal(pt.identityNumber)}</div>
+                <div className="pb-3 mb-3 border-bottom d-flex flex-wrap align-items-baseline justify-content-between gap-2">
+                  <div>
+                    <div className="text-muted" style={{ fontSize: '12px' }}>Họ và tên bệnh nhân</div>
+                    <div className="fw-bold text-dark mt-1" style={{ fontSize: '18px' }}>
+                      {renderVal(pt.fullName, 'text-dark fw-bold')}
+                    </div>
+                  </div>
+                  <div className="text-sm-end">
+                    <div className="text-muted" style={{ fontSize: '12px' }}>Số điện thoại</div>
+                    <div className="fw-semibold font-monospace text-dark mt-1" style={{ fontSize: '15px' }}>
+                      {renderVal(pt.phone)}
+                    </div>
+                  </div>
+                </div>
+
+                <Row className="g-3" style={{ fontSize: '14px' }}>
+                  <Col xs={12} sm={6}>
+                    <div className="text-muted" style={{ fontSize: '12px' }}>Số CCCD / VNeID</div>
+                    <div className="font-monospace fw-semibold text-dark mt-1">{renderVal(pt.identityNumber)}</div>
                   </Col>
-                  <Col xs={6}>
-                    <div className="text-muted" style={{ fontSize: '11px' }}>Số điện thoại</div>
-                    <div>{renderVal(pt.phone)}</div>
+                  <Col xs={12} sm={6}>
+                    <div className="text-muted" style={{ fontSize: '12px' }}>Ngày sinh</div>
+                    <div className="fw-semibold text-dark mt-1">{renderVal(dobDisplay)}</div>
                   </Col>
-                  <Col xs={6}>
-                    <div className="text-muted" style={{ fontSize: '11px' }}>Ngày sinh</div>
-                    <div>{renderVal(dobDisplay)}</div>
-                  </Col>
-                  <Col xs={6}>
-                    <div className="text-muted" style={{ fontSize: '11px' }}>Giới tính / Nhóm máu</div>
-                    <div>
-                      {renderVal(genderLabel)} <span className="text-muted">•</span> {renderVal(pt.bloodType)}
+                  <Col xs={12} sm={6}>
+                    <div className="text-muted" style={{ fontSize: '12px' }}>Giới tính / Nhóm máu</div>
+                    <div className="fw-semibold text-dark mt-1">
+                      {renderVal(genderLabel)} <span className="text-muted mx-1">·</span> {renderVal(pt.bloodType)}
                     </div>
                   </Col>
-                  <Col xs={6}>
-                    <div className="text-muted" style={{ fontSize: '11px' }}>Email nhận kết quả</div>
-                    <div className="text-truncate">{renderVal(pt.email)}</div>
+                  <Col xs={12} sm={6}>
+                    <div className="text-muted" style={{ fontSize: '12px' }}>Email nhận kết quả</div>
+                    <div className="fw-semibold text-dark text-truncate mt-1">{renderVal(pt.email)}</div>
                   </Col>
-                  <Col xs={6}>
-                    <div className="text-muted" style={{ fontSize: '11px' }}>Địa chỉ</div>
-                    <div className="text-truncate">{renderVal(pt.address)}</div>
+                  <Col xs={12} sm={6}>
+                    <div className="text-muted" style={{ fontSize: '12px' }}>Địa chỉ</div>
+                    <div className="text-dark mt-1">{renderVal(pt.address)}</div>
                   </Col>
-                  <Col xs={12}>
-                    <div className="text-muted" style={{ fontSize: '11px' }}>Ghi chú lâm sàng</div>
-                    <div className="text-truncate">{renderVal(pt.notes)}</div>
+                  <Col xs={12} sm={6}>
+                    <div className="text-muted" style={{ fontSize: '12px' }}>Ghi chú lâm sàng</div>
+                    <div className="text-dark mt-1">{renderVal(pt.notes)}</div>
                   </Col>
                 </Row>
               </div>
 
-              {/* Portal Credentials Compact Box */}
               {pt.portalUsername && (
                 <div
-                  className="px-3 py-2 rounded-3"
-                  style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: '12px' }}
+                  className="p-3 rounded-4"
+                  style={{ backgroundColor: '#EEF4FD', border: '1px solid #BFDBFE' }}
                 >
-                  <div className="fw-bold text-primary mb-1" style={{ fontSize: '11.5px' }}>
-                    🔐 Tài khoản tra cứu kết quả trực tuyến
+                  <div className="fw-bold text-primary mb-2" style={{ fontSize: '13px' }}>
+                    Tài khoản tra cứu kết quả trực tuyến
                   </div>
-                  <div className="d-flex justify-content-between align-items-center gap-2">
-                    <div className="text-truncate">
-                      <span className="text-muted">TK: </span>
+                  <Row className="g-2" style={{ fontSize: '14px' }}>
+                    <Col xs={12} sm={6}>
+                      <span className="text-muted">Tên đăng nhập: </span>
                       <span className="fw-bold font-monospace text-dark">{pt.portalUsername}</span>
-                    </div>
-                    <div className="flex-shrink-0">
-                      <span className="text-muted">MK: </span>
+                    </Col>
+                    <Col xs={12} sm={6}>
+                      <span className="text-muted">Mật khẩu tạm: </span>
                       <span className="fw-bold font-monospace text-primary">
                         {pt.temporaryPassword || '(Tài khoản cũ)'}
                       </span>
-                    </div>
-                  </div>
+                    </Col>
+                  </Row>
                 </div>
               )}
 
-              {/* Queue Ticket Compact Action */}
               {issuedTicket ? (
                 <div
-                  className="px-3 py-2.5 rounded-3 d-flex align-items-center justify-content-between"
-                  style={{ background: '#ECFDF5', border: '1.5px solid #6EE7B7' }}
+                  className="p-3 rounded-4 d-flex flex-wrap align-items-center justify-content-between gap-3"
+                  style={{ backgroundColor: '#ECFDF5', border: '1.5px solid #6EE7B7' }}
                 >
                   <div>
-                    <div className="text-success fw-bold" style={{ fontSize: '11px' }}>
-                      ✅ ĐÃ CẤP STT LẤY MẪU
+                    <div className="text-success fw-bold" style={{ fontSize: '12px' }}>
+                      ĐÃ CẤP SỐ THỨ TỰ LẤY MẪU
                     </div>
-                    <div className="fw-black text-success" style={{ fontSize: '1.75rem', lineHeight: 1.1 }}>
+                    <div className="fw-bold text-success font-monospace" style={{ fontSize: '28px', lineHeight: 1.15 }}>
                       {issuedTicket.ticketNumber}
                     </div>
-                    <div className="text-muted" style={{ fontSize: '11px' }}>Phòng Lấy Mẫu 101</div>
+                    <div className="text-muted small">Phòng Lấy Mẫu 101</div>
                   </div>
-                  <Button
-                    variant="success"
-                    size="sm"
-                    className="rounded-pill px-3 py-2 fw-bold shadow-sm"
-                    onClick={() => setShowK80Modal(true)}
-                  >
-                    <Printer className="me-1" size={14} /> In Phiếu K80
-                  </Button>
+                  <div className="d-flex flex-wrap gap-2">
+                    <Button
+                      variant="success"
+                      className="rounded-pill px-4 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2"
+                      onClick={() => setShowK80Modal(true)}
+                    >
+                      <Printer size={15} /> In phiếu STT
+                    </Button>
+                    <Button
+                      variant="primary"
+                      className="rounded-pill px-4 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2"
+                      style={{ backgroundColor: '#1E60E6', borderColor: '#1E60E6' }}
+                      onClick={() =>
+                        navigate(`/appointments/book?patientId=${encodeURIComponent(pt.patientId)}`, {
+                          state: {
+                            lockedPatient: {
+                              id: pt.patientId,
+                              patientCode: pt.patientId,
+                              fullName: pt.fullName,
+                              phone: pt.phone,
+                              phoneNumber: pt.phone,
+                              identityNumber: pt.identityNumber,
+                              healthInsuranceNumber: pt.healthInsuranceNumber || '',
+                            },
+                          },
+                        })
+                      }
+                    >
+                      <Calendar size={15} /> Đặt lịch &amp; Gói XN
+                    </Button>
+                  </div>
                 </div>
               ) : (
-                <Button
-                  variant="primary"
-                  className="w-100 rounded-pill py-2 fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2"
-                  style={{ backgroundColor: '#1E60E6', borderColor: '#1E60E6' }}
-                  onClick={handleIssueWalkInTicket}
-                  disabled={isIssuingTicket}
-                >
-                  {isIssuingTicket ? (
-                    <>
-                      <Spinner animation="border" size="sm" /> Đang cấp số thứ tự...
-                    </>
-                  ) : (
-                    <>
-                      <LucideTicket size={16} /> Cấp STT Lấy Mẫu Ngay (Phòng 101)
-                    </>
-                  )}
-                </Button>
+                <Row className="g-3 pt-1">
+                  <Col xs={12} sm={6}>
+                    <Button
+                      variant="primary"
+                      className="w-100 rounded-pill fw-semibold shadow-sm d-flex align-items-center justify-content-center gap-2"
+                      style={{ backgroundColor: '#1E60E6', borderColor: '#1E60E6', height: '44px', fontSize: '14px' }}
+                      onClick={handleIssueWalkInTicket}
+                      disabled={isIssuingTicket}
+                    >
+                      {isIssuingTicket ? (
+                        <>
+                          <Spinner animation="border" size="sm" /> Đang cấp số thứ tự...
+                        </>
+                      ) : (
+                        <>
+                          <LucideTicket size={16} /> Cấp STT Lấy Mẫu (Phòng 101)
+                        </>
+                      )}
+                    </Button>
+                  </Col>
+                  <Col xs={12} sm={6}>
+                    <Button
+                      variant="success"
+                      className="w-100 rounded-pill fw-semibold shadow-sm d-flex align-items-center justify-content-center gap-2"
+                      style={{ backgroundColor: '#059669', borderColor: '#059669', height: '44px', fontSize: '14px' }}
+                      onClick={() =>
+                        navigate(`/appointments/book?patientId=${encodeURIComponent(pt.patientId)}`, {
+                          state: {
+                            lockedPatient: {
+                              id: pt.patientId,
+                              patientCode: pt.patientId,
+                              fullName: pt.fullName,
+                              phone: pt.phone,
+                              phoneNumber: pt.phone,
+                              identityNumber: pt.identityNumber,
+                              healthInsuranceNumber: pt.healthInsuranceNumber || '',
+                            },
+                          },
+                        })
+                      }
+                    >
+                      <Calendar size={16} /> Đặt lịch &amp; Gói XN
+                    </Button>
+                  </Col>
+                </Row>
               )}
 
-              {/* Compact Bottom Navigation */}
-              <div className="d-flex gap-2 pt-1">
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 border-top">
                 <Button
-                  variant="outline-secondary"
-                  size="sm"
-                  className="rounded-pill flex-fill fw-semibold"
+                  variant="light"
+                  className="border rounded-pill px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2 small"
                   onClick={handleResetAll}
                 >
-                  <Undo2 className="me-1" size={13} /> Tiếp nhận mới
-                </Button>
-                <Button
-                  variant="success"
-                  size="sm"
-                  className="rounded-pill flex-fill fw-semibold"
-                  onClick={() =>
-                    navigate(`/appointments/book?patientId=${encodeURIComponent(pt.patientId)}`, {
-                      state: {
-                        lockedPatient: {
-                          id: pt.patientId,
-                          patientCode: pt.patientId,
-                          fullName: pt.fullName,
-                          phone: pt.phone,
-                          phoneNumber: pt.phone,
-                          identityNumber: pt.identityNumber,
-                          healthInsuranceNumber: pt.healthInsuranceNumber || '',
-                        },
-                      },
-                    })
-                  }
-                >
-                  <Calendar className="me-1" size={13} /> Đặt lịch &amp; Gói XN
+                  <Undo2 size={14} /> Tiếp nhận khách mới
                 </Button>
                 <Button
                   variant="outline-primary"
-                  size="sm"
-                  className="rounded-pill px-3 fw-semibold"
+                  className="rounded-pill px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2 small"
                   onClick={() => navigate('/reception/queue')}
-                  title="Bảng Điều Phối Hàng Đợi"
                 >
-                  <Monitor size={14} />
+                  <Monitor size={14} /> Bảng điều phối hàng đợi
                 </Button>
               </div>
             </Card.Body>

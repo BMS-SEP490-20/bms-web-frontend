@@ -42,7 +42,9 @@ const PRICE_FILTERS = [
 ];
 
 /**
- * Resolves biomarker code to SVG icon in /assets/bms/svg/icons/biomarker/
+ * Resolves a biomarker test code to its static SVG icon path under `/assets/bms/svg/icons/biomarker/`.
+ * @param {string|null|undefined} code Raw biomarker code (case-insensitive, e.g. `"RBC"`, `"HbA1c"`).
+ * @returns {string|null} Public SVG asset URL if a mapped icon exists, otherwise `null`.
  */
 function getBiomarkerIconUrl(code) {
   if (!code) return null;
@@ -88,6 +90,12 @@ function getBiomarkerIconUrl(code) {
   return key ? `/assets/bms/svg/icons/biomarker/${key}.svg` : null;
 }
 
+/**
+ * Normalizes a raw backend test package object into the canonical shape expected by catalog cards and detail modals.
+ * @param {Object} p Raw package payload returned by `searchTestPackages`, `fetchServiceCatalog`, or `fetchServiceById`.
+ * @param {number} [idx=0] Fallback index used to synthesize an identifier if both `id` and `packageCode` are absent.
+ * @returns {Object} Normalized test package view-model with hydrated `criteria` and `testsIncluded` arrays.
+ */
 function normalizePackage(p, idx = 0) {
   const criteriaList = Array.isArray(p.criteria) ? p.criteria : [];
   const testsFromCriteria = criteriaList.map(
@@ -116,6 +124,12 @@ function normalizePackage(p, idx = 0) {
   };
 }
 
+/**
+ * Public and patient-facing Clinical Laboratory Service Catalog page (UC01 & UC20).
+ * Supports debounced keyword search, category pills, price-range filters, sorting, pagination,
+ * package biomarker detail inspection, and direct booking navigation.
+ * @returns {JSX.Element} Rendered service catalog view.
+ */
 export default function ServiceCatalogPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -183,6 +197,11 @@ export default function ServiceCatalogPage() {
     return PRICE_FILTERS.find((p) => p.id === priceFilterId) || PRICE_FILTERS[0];
   }, [priceFilterId]);
 
+  /**
+   * Queries the backend search endpoint with the active keyword, category, price range,
+   * sort field/direction, and pagination parameters, then updates catalog state.
+   * @returns {Promise<void>}
+   */
   const loadPackages = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -230,6 +249,12 @@ export default function ServiceCatalogPage() {
     handleOpenDetail(match || { id: detailParam, packageCode: detailParam, packageName: 'Chi tiết gói xét nghiệm' });
   }, [searchParams, packages]);
 
+  /**
+   * Opens the package specification modal immediately with cached summary data,
+   * then lazily enriches it with full biomarker criteria from `fetchServiceById`.
+   * @param {Object} pkg Normalized package summary selected by the user.
+   * @returns {Promise<void>}
+   */
   const handleOpenDetail = async (pkg) => {
     setSelectedPackage(pkg);
     setShowDetailModal(true);
@@ -259,6 +284,10 @@ export default function ServiceCatalogPage() {
     }
   };
 
+  /**
+   * Navigates to the appointment booking wizard with the selected package pre-filled via query params.
+   * @param {Object} pkg Selected test package to book.
+   */
   const handleBook = (pkg) => {
     const pkgId = pkg.packageCode || pkg.code || pkg.id;
     const pkgName = encodeURIComponent(pkg.packageName || pkg.name || '');

@@ -15,6 +15,12 @@ import { getMyPatientInformation } from '../../../services/patientService';
 import { getStoredUser } from '../../../constants/roles';
 import './PatientHomepage.css';
 
+/**
+ * Patient Test Result PDF Export & Doctor Sharing page (UC44 / UC62).
+ * Resolves the requested or latest doctor-approved test order, renders the official A4 digital-signature
+ * clinical report, supports printable PDF export, and generates secure doctor-sharing links.
+ * @returns {JSX.Element} Rendered test result report and export view.
+ */
 export default function ExportTestResultPdfPage() {
   const { orderId: paramOrderId } = useParams();
   const navigate = useNavigate();
@@ -154,6 +160,11 @@ export default function ExportTestResultPdfPage() {
     }
   }, [activeOrderId, loadResult]);
 
+  /**
+   * Fetches printable A4 HTML from `exportResultPdf` and opens the browser print dialog
+   * so the patient can save an official PDF copy (falling back to `window.print()`).
+   * @returns {Promise<void>}
+   */
   const handleExportPdf = async () => {
     if (!result) return;
     setExporting(true);
@@ -191,6 +202,10 @@ export default function ExportTestResultPdfPage() {
     }
   };
 
+  /**
+   * Generates a tokenized share URL via `shareResultWithDoctor` and opens the doctor-sharing modal.
+   * @returns {Promise<void>}
+   */
   const handleShare = async () => {
     if (!result) return;
     setSharing(true);
@@ -220,6 +235,9 @@ export default function ExportTestResultPdfPage() {
     }
   };
 
+  /**
+   * Copies the generated doctor-sharing URL to the clipboard and shows a 3-second confirmation badge.
+   */
   const handleCopyShareLink = () => {
     if (!shareData?.fullUrl) return;
     navigator.clipboard.writeText(shareData.fullUrl).then(() => {
@@ -228,12 +246,23 @@ export default function ExportTestResultPdfPage() {
     });
   };
 
+  /**
+   * Formats an ISO timestamp string into Vietnamese `HH:mm dd/MM/yyyy` display format.
+   * @param {string|number|Date|null|undefined} raw Raw timestamp value.
+   * @returns {string} Localized date-time string, or `'—'` when empty.
+   */
   const formatVnTime = (raw) => {
     if (!raw) return '—';
     const d = new Date(raw);
     if (Number.isNaN(d.getTime())) return String(raw);
     return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
   };
+
+  /**
+   * Translates English gender tokens (`Male`, `Female`, `Other`) in clinical text to Vietnamese labels.
+   * @param {string|null|undefined} text Raw text potentially containing gender keywords.
+   * @returns {string} Localized Vietnamese string.
+   */
   const translateVnGender = (text) => String(text || '')
     .replace(/\bMale\b/gi, 'Nam')
     .replace(/\bFemale\b/gi, 'Nữ')

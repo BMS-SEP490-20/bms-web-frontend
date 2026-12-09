@@ -609,7 +609,7 @@ export default function ExportTestResultPdfPage() {
                 </div>
                 {verificationHashDisplay && (
                   <div className="mt-3 pt-2 border-top text-center text-muted" style={{ fontSize: '11px' }}>
-                    <span className="me-1">Chữ ký số toàn vẹn ISO 15189 (SHA-256):</span>
+                    <span className="me-1">Mã kiểm tra toàn vẹn dữ liệu (SHA-256):</span>
                     <span className="font-monospace text-secondary">{verificationHashDisplay}</span>
                   </div>
                 )}

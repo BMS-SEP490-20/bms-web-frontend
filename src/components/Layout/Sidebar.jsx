@@ -27,7 +27,7 @@ const MENU_SECTIONS = [
       { id: 'admin-users', path: '/admin/user-management', label: 'Quản Lý Tài Khoản (IAM)', icon: UserCog, roles: [ADMIN] },
       { id: 'admin-roles', path: '/roles', label: 'Phân Quyền Vai Trò (RBAC)', icon: ShieldCheck, roles: [ADMIN] },
       { id: 'admin-audit', path: '/admin/audit-logs', label: 'Nhật Ký Audit Hệ Thống', icon: History, roles: [ADMIN] },
-      { id: 'admin-backup', path: '/admin/backup', label: 'Sao Lưu & Khôi Phục Dữ Liệu', icon: Database, roles: [ADMIN] },
+      { id: 'admin-backup', path: '/admin/backup', label: 'Quản Lý Bản Sao Lưu (Metadata)', icon: Database, roles: [ADMIN] },
       { id: 'admin-notifs', path: '/admin/notifications', label: 'Thông Báo Hệ Thống', icon: Bell, roles: [ADMIN] }
     ]
   },

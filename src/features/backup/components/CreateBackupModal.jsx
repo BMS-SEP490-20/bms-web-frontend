@@ -253,7 +253,7 @@ export default function CreateBackupModal({ show, onHide, onBackupCreated }) {
                                 <div className="small text-dark">
                                     <strong>Cơ Chế Bảo Vệ & Tính Toàn Vẹn SHA-256:</strong>
                                     <p className="mb-0 text-secondary">
-                                        Mỗi bản sao lưu được mã hóa và sinh mã băm SHA-256 niêm phong. Khi khôi phục, hệ thống tự động xác thực chữ ký số để loại trừ 100% rủi ro dữ liệu bị chỉnh sửa ngoài ý muốn.
+                                        Mỗi bản sao lưu lưu trữ bản ghi metadata/payload kèm mã băm toàn vẹn SHA-256 để kiểm tra đối chiếu tính toàn vẹn (không thực hiện khôi phục trực tiếp các collection lâm sàng).
                                     </p>
                                 </div>
                             </div>

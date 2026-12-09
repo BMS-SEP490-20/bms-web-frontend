@@ -817,7 +817,7 @@ export default function IotMonitorPage() {
         <div className="bms-page-header-content flex-column align-items-start">
           <div className="bms-page-title-row d-flex align-items-center gap-2 flex-wrap">
             <h1 className="bms-page-title">
-              Giám Sát Nhiệt Độ &amp; Độ Ẩm Kho Bảo Quản
+              Giám Sát Nhiệt Độ Kho Bảo Quản (IoT)
             </h1>
             <span
               style={{
@@ -837,7 +837,7 @@ export default function IotMonitorPage() {
             </span>
           </div>
           <p className="text-muted small m-0 mt-1">
-            Theo dõi thời gian thực nhiệt độ, độ ẩm tủ bảo quản mẫu và lịch sử ghi nhận từ hệ thống cảm biến
+            Theo dõi thời gian thực nhiệt độ tủ bảo quản mẫu và lịch sử ghi nhận từ hệ thống cảm biến (độ ẩm hiển thị tham khảo/demo, chưa kích hoạt vận hành v1.0)
           </p>
         </div>
 
@@ -1088,7 +1088,7 @@ export default function IotMonitorPage() {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>ĐỘ ẨM HIỆN TẠI</span>
+            <span style={{ fontSize: '12px', fontWeight: 600, color: '#64748b' }}>ĐỘ ẨM HIỆN TẠI (DEMO)</span>
             <Droplets size={18} color="#0284c7" />
           </div>
           <div style={{ fontSize: '26px', fontWeight: 800, color: '#0f172a', marginTop: '6px' }}>

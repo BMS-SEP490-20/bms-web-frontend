@@ -567,7 +567,7 @@ export default function MedicalRecordPage() {
       await loadWorklist();
     } catch (err) {
       console.error('Error saving medical record:', err);
-      setModalError(err.message || 'Lỗi khi lưu bệnh án điện tử.');
+      setModalError(err.message || 'Lỗi khi lưu hồ sơ khám bệnh.');
     } finally {
       setSubmitLoading(false);
     }
@@ -932,7 +932,7 @@ export default function MedicalRecordPage() {
           <div className="d-flex flex-column">
             <Modal.Title className="fs-5 fw-bold text-dark d-flex align-items-center gap-2">
               <Stethoscope className="text-primary"  size="1em"/>
-              <span>Bệnh Án Điện Tử &amp; Kết Luận Chẩn Đoán</span>
+              <span>Hồ Sơ Khám Bệnh &amp; Kết Luận Chẩn Đoán</span>
               {selectedRecord && (
                 <Badge bg="primary" className="rounded-pill fs-6 fw-normal px-3">
                   {selectedRecord.recordCode}

@@ -66,6 +66,7 @@ const NotifyTestResultsPage = lazy(() => import("./features/laboratory/pages/Not
 const TestCriteriaPage = lazy(() => import("./features/laboratory/pages/TestCriteriaPage"));
 const ConfigureReferenceIntervalsPage = lazy(() => import("./features/laboratory/pages/ConfigureReferenceIntervalsPage.jsx"));
 const LabRoomManagement = lazy(() => import("./features/facilities/pages/LabRoomManagementPage"));
+const LabProfileManagementPage = lazy(() => import("./features/facilities/pages/LabProfileManagementPage"));
 const ValidateSample = lazy(() => import("./features/lab-user/pages/ValidateSample.jsx"));
 const QcFlagsPage = lazy(() => import("./features/qc/pages/QcFlagsPage.jsx"));
 const QualityControlManagementPage = lazy(() => import("./features/qc/pages/QualityControlManagementPage.jsx"));
@@ -323,6 +324,8 @@ export default function App() {
                 <Route element={<ProtectedRoute allowedRoles={[ADMIN, MANAGER]} />}>
                   <Route path="/laboratory/rooms" element={<LabRoomManagement />} />
                   <Route path="/admin/lab-rooms" element={<LabRoomManagement />} />
+                  <Route path="/admin/lab-profiles" element={<LabProfileManagementPage />} />
+                  <Route path="/manager/lab-profiles" element={<LabProfileManagementPage />} />
                 </Route>
 
                 <Route element={<ProtectedRoute allowedRoles={[ADMIN, MANAGER]} />}>

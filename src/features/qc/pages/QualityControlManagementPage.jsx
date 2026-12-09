@@ -33,6 +33,12 @@ import {
 } from "../api/qcApi";
 import { useAuth } from "../../../shared/contexts/AuthContext";
 
+/**
+ * Extracts a human-readable error message from an Axios/API error object.
+ * @param {any} err Caught error object.
+ * @param {string} [fallback='Không thể thực hiện thao tác QC.'] Default message when no server detail is present.
+ * @returns {string} Localized error message suitable for alert display.
+ */
 function formatApiError(err, fallback = "Không thể thực hiện thao tác QC.") {
     return err?.response?.data?.detail
         || err?.response?.data?.message
@@ -41,6 +47,11 @@ function formatApiError(err, fallback = "Không thể thực hiện thao tác QC
         || fallback;
 }
 
+/**
+ * Normalizes a role name string for case-insensitive RBAC comparisons.
+ * @param {string|null|undefined} role Raw role string.
+ * @returns {string} Trimmed lowercase role identifier.
+ */
 function normalizeRole(role) {
     return String(role || "").trim().toLowerCase();
 }
@@ -63,6 +74,11 @@ function formatRuleLabel(rule) {
     return map[r] || rule;
 }
 
+/**
+ * Maps a raw Westgard evaluation status code to a Vietnamese badge label and Bootstrap utility classes.
+ * @param {string|null|undefined} status Evaluation status (`PASS`, `WARNING_1_2S`, `REJECT_*`).
+ * @returns {{ label: string, cls: string }} Badge display text and CSS class list.
+ */
 function formatWestgardStatus(status) {
     const s = String(status || "").toUpperCase();
     if (s === "PASS") return { label: "Đạt chuẩn", cls: "bg-success-subtle text-success border border-success-subtle" };
@@ -71,6 +87,11 @@ function formatWestgardStatus(status) {
     return { label: status || "Không xác định", cls: "bg-secondary-subtle text-secondary" };
 }
 
+/**
+ * Computes an ISO calendar date string (`YYYY-MM-DD`) offset by `daysAhead` from today.
+ * @param {number} daysAhead Number of days to add to the current date.
+ * @returns {string} Future date formatted as `YYYY-MM-DD`.
+ */
 function getFutureDateIso(daysAhead) {
     const d = new Date();
     d.setDate(d.getDate() + daysAhead);
@@ -90,6 +111,12 @@ const INITIAL_LOT_FORM = {
     expirationDate: getFutureDateIso(365)
 };
 
+/**
+ * Internal Quality Control (IQC) & Levey-Jennings management dashboard (UC111–UC118).
+ * Provides QC lot lifecycle controls, real-time Z-score preview, Westgard multi-rule run recording,
+ * Levey-Jennings chart inspection, and Manager-only CAPA analyzer unlock sign-off (BR-098).
+ * @returns {JSX.Element} Rendered QC management workspace.
+ */
 export default function QualityControlManagementPage() {
     const { user } = useAuth();
     const canSignoffUnlock = useMemo(() => {
@@ -209,6 +236,11 @@ export default function QualityControlManagementPage() {
         return { z, invalid: false, cls: "alert-success", text: `Dự kiến: Đạt chuẩn (Z = ${z > 0 ? `+${z}` : z}s).` };
     }, [selectedLotObj, measuredValue]);
 
+    /**
+     * Fetches QC control lots, KPI dashboard summary, and active Westgard violation flags in parallel.
+     * Preserves the currently selected lot if it still exists, otherwise defaults to the first lot.
+     * @returns {Promise<void>}
+     */
     const loadLotsAndSummary = useCallback(async () => {
         setIsLoading(true);
         try {
@@ -234,6 +266,11 @@ export default function QualityControlManagementPage() {
         }
     }, []);
 
+    /**
+     * Loads Levey-Jennings chart control limits (±1SD, ±2SD, ±3SD) and plotted run points for a QC lot.
+     * @param {string} lotId Target QC lot identifier.
+     * @returns {Promise<void>}
+     */
     const loadLeveyJennings = useCallback(async (lotId) => {
         if (!lotId) return;
         try {
@@ -252,6 +289,11 @@ export default function QualityControlManagementPage() {
         if (selectedLotId) loadLeveyJennings(selectedLotId);
     }, [selectedLotId, loadLeveyJennings]);
 
+    /**
+     * Submits a new IQC measurement run for Westgard multi-rule evaluation and refreshes the chart and KPI summary.
+     * @param {React.FormEvent<HTMLFormElement>} e Form submit event.
+     * @returns {Promise<void>}
+     */
     const handleRecordRun = async (e) => {
         e.preventDefault();
         if (!selectedLotId || !measuredValue || runLivePreview?.invalid) return;
@@ -275,6 +317,11 @@ export default function QualityControlManagementPage() {
         }
     };
 
+    /**
+     * Validates statistical bounds and creates a new IQC control lot, then selects it in the chart view.
+     * @param {React.FormEvent<HTMLFormElement>} e Form submit event.
+     * @returns {Promise<void>}
+     */
     const handleCreateLot = async (e) => {
         e.preventDefault();
         if (lotValidation.error) {
@@ -303,6 +350,11 @@ export default function QualityControlManagementPage() {
         }
     };
 
+    /**
+     * Toggles the active/inactive status of an IQC control lot and reloads the lot table.
+     * @param {string} lotId Target QC lot identifier.
+     * @returns {Promise<void>}
+     */
     const handleToggleStatus = async (lotId) => {
         setQcError("");
         try {
@@ -313,6 +365,11 @@ export default function QualityControlManagementPage() {
         }
     };
 
+    /**
+     * Submits Manager CAPA corrective-action sign-off to unlock a Westgard-locked analyzer run (BR-098).
+     * @param {React.FormEvent<HTMLFormElement>} e Form submit event.
+     * @returns {Promise<void>}
+     */
     const handleSignoff = async (e) => {
         e.preventDefault();
         if (!selectedRunForSignoff) return;

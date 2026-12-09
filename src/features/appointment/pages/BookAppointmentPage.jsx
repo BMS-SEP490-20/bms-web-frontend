@@ -1,3 +1,10 @@
+/**
+ * @file BookAppointmentPage.jsx
+ * @description Multi-step Appointment Booking wizard for both Patients and Receptionists (UC21, UC24).
+ * Supports test package selection, receptionist patient lookup/locking, doctor shift & 30-minute slot
+ * capacity checks, cash-at-counter confirmation, and VietQR (SePay) online checkout redirection.
+ */
+
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Calendar, Clock, Stethoscope, Hospital as LucideHospital, CheckCircle2, TestTube2, Info, ArrowRight, CalendarCheck, IdCard, Phone, FileHeart, MapPin, FileText, AlertTriangle, Search, Lock, Banknote, QrCode } from 'lucide-react';
@@ -35,6 +42,11 @@ const SHIFT_DEFINITIONS = [
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
+/**
+ * Formats a JavaScript `Date` into a local calendar key (`YYYY-MM-DD`) without timezone drift.
+ * @param {Date} value Local date instance.
+ * @returns {string} ISO-like local date string (`YYYY-MM-DD`).
+ */
 function toDateKey(value) {
   const year = value.getFullYear();
   const month = String(value.getMonth() + 1).padStart(2, '0');
@@ -42,6 +54,12 @@ function toDateKey(value) {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * Generates a Monday-first 7-column calendar grid for the month of `cursor`,
+ * padding leading and trailing empty cells with `null`.
+ * @param {Date} cursor Any date within the target calendar month.
+ * @returns {Array<Date|null>} Flat array of calendar cells whose length is a multiple of 7.
+ */
 function monthCells(cursor) {
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   const lead = (first.getDay() + 6) % 7;
@@ -54,6 +72,11 @@ function monthCells(cursor) {
   return cells;
 }
 
+/**
+ * Resolves the BMS icon kit key for a test package based on its category, name, and code.
+ * @param {Object} pkg Test package summary object.
+ * @returns {string} Icon key accepted by `BmsPackageIcon`.
+ */
 function packageIconKey(pkg) {
   const blob = `${pkg.category || ''} ${pkg.packageName || ''} ${pkg.packageCode || ''}`;
   const fromKit = getCategoryIconKey(blob);
@@ -63,6 +86,14 @@ function packageIconKey(pkg) {
   return 'general';
 }
 
+/**
+ * Appointment booking wizard component supporting both patient self-booking and receptionist desk booking.
+ * @param {Object} props Component props.
+ * @param {string} [props.patientId=''] Optional preselected patient identifier.
+ * @param {string[]} [props.initialPackageIds=[]] Optional list of initially selected package IDs.
+ * @param {Object[]} [props.packages=[]] Optional preloaded package catalog to skip initial fetch.
+ * @returns {JSX.Element} Rendered appointment booking page.
+ */
 export function BookAppointmentPage({
   patientId: initialPatientId = '',
   initialPackageIds = [],

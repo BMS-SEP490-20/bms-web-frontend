@@ -1,3 +1,10 @@
+/**
+ * @file BillingInvoicesPage.jsx
+ * @description Billing Invoices & Official Receipt Management page (UC37, UC87).
+ * Allows Receptionists to create invoices, collect POS cash/card/VietQR payments, and print official receipts,
+ * while Clinic Managers have read-only oversight and receipt re-printing capabilities.
+ */
+
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
@@ -23,6 +30,11 @@ import ReceiptPrintModal from '../components/ReceiptPrintModal';
 import { numberToVietnameseWords } from '../components/VatInvoiceModal';
 import { ROLES, getStoredUser, hasRole } from '../../../constants/roles';
 
+/**
+ * Billing & Invoice Management page displaying filterable invoices, payment collection modal,
+ * manual invoice creation modal, and official receipt print preview.
+ * @returns {JSX.Element} Rendered billing management page.
+ */
 export default function BillingInvoicesPage() {
   const currentUser = getStoredUser();
   const canCollectPayment = hasRole(currentUser, ROLES.RECEPTIONIST);
@@ -54,6 +66,10 @@ export default function BillingInvoicesPage() {
     loadPackages();
   }, [statusFilter]);
 
+  /**
+   * Loads active test packages for populating the quick-select dropdown in the manual invoice modal.
+   * @returns {Promise<void>}
+   */
   async function loadPackages() {
     try {
       const res = await getPackages({ pageSize: 50 });
@@ -67,6 +83,10 @@ export default function BillingInvoicesPage() {
     }
   }
 
+  /**
+   * Fetches billing invoices filtered by the currently selected payment status.
+   * @returns {Promise<void>}
+   */
   async function loadInvoices() {
     setLoading(true);
     try {
@@ -108,6 +128,11 @@ export default function BillingInvoicesPage() {
     }
   };
 
+  /**
+   * Confirms POS payment settlement for `selectedInvoice` using the chosen payment method,
+   * then refreshes the invoice list.
+   * @returns {Promise<void>}
+   */
   const handlePayInvoice = async () => {
     if (!selectedInvoice) return;
     try {
@@ -127,6 +152,10 @@ export default function BillingInvoicesPage() {
     }
   };
 
+  /**
+   * Updates the line-item name and unit price when the receptionist selects a catalog package or custom entry.
+   * @param {string} code Selected package code, or `'CUSTOM'` for manual entry.
+   */
   const handleSelectPackageChange = (code) => {
     setSelectedPackageCode(code);
     if (!code) {
@@ -147,6 +176,11 @@ export default function BillingInvoicesPage() {
     }
   };
 
+  /**
+   * Validates and submits the manual invoice creation form to the billing API.
+   * @param {React.FormEvent<HTMLFormElement>} e Form submission event.
+   * @returns {Promise<void>}
+   */
   const handleCreateInvoice = async (e) => {
     e.preventDefault();
     if (!newPatientName.trim()) {

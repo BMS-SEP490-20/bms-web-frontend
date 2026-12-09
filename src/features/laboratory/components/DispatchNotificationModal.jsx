@@ -16,6 +16,15 @@ const CHANNELS = [
     { value: 4, label: "Thông Báo Đẩy (Mobile Push Notification)" }
 ];
 
+/**
+ * Modal dialog allowing doctors and laboratory staff to pick a doctor-approved test order
+ * and dispatch a multi-channel result notification (Email, In-App, Mobile Push) to the patient.
+ * @param {Object} props Component props.
+ * @param {boolean} props.show Controls whether the modal is visible.
+ * @param {Function} props.onHide Callback invoked to close the modal.
+ * @param {Function} [props.onDispatchSuccess] Optional callback invoked after a notification is dispatched successfully.
+ * @returns {JSX.Element|null} Rendered dispatch modal or `null` when hidden.
+ */
 export default function DispatchNotificationModal({ show, onHide, onDispatchSuccess }) {
     const [completedPatients, setCompletedPatients] = useState([]);
     const [selectedCompletedKey, setSelectedCompletedKey] = useState("");
@@ -137,6 +146,12 @@ export default function DispatchNotificationModal({ show, onHide, onDispatchSucc
         applyPatientSelection(item);
     };
 
+    /**
+     * Submits the composed result notification payload to the backend dispatch endpoint
+     * and notifies the parent page on success.
+     * @param {React.FormEvent<HTMLFormElement>} e Form submission event.
+     * @returns {Promise<void>}
+     */
     const handleSubmit = async (e) => {
         e.preventDefault();
         setSubmitting(true);

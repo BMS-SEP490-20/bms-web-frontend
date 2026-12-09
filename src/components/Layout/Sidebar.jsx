@@ -10,6 +10,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Gauge, TestTube2, Stethoscope, UserCog, ShieldCheck, Package, FileText, ChevronLeft, ChevronRight, HeartPulse, Database, Bell, History, QrCode, UserPlus, CheckCircle2, DoorOpen, FlaskConical, Star, Receipt, BarChart3, Clock, Users, X as LucideX, Calendar, Search, LogOut, Barcode as LucideBarcode, TrendingUp, AlertTriangle, FileHeart, ClipboardCheck } from 'lucide-react';
 
 import { ROLES, ROLE_LABELS, ALL_ROLES, resolveRoleId } from '../../constants/roles';
+import NotificationBell from '../../shared/components/NotificationBell';
 
 const { ADMIN, MANAGER, LAB, DOCTOR, RECEPTIONIST, PATIENT } = ROLES;
 
@@ -510,6 +511,7 @@ export default function Sidebar({
                 </div>
               </div>
             </div>
+            <NotificationBell placement="top-start" compact />
 
             <div className="d-flex align-items-center gap-1 flex-shrink-0">
               <button

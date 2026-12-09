@@ -11,6 +11,7 @@
 import React, { useMemo, useRef, useState, useLayoutEffect, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ROLES, ROLE_LABELS, resolveRoleId, getStoredUser } from '../../../constants/roles';
+import NotificationBell from '../../../shared/components/NotificationBell';
 
 let lastKnownPillPos = { left: 0, width: 0, initialized: false };
 
@@ -271,6 +272,7 @@ export default function PortalNavbar({ user: propUser = null }) {
               >
                 Đặt Lịch Khám
               </Link>
+              <NotificationBell placement="bottom-end" compact />
               <Link className="bms-user-profile-tile" to="/profile" title="Xem hồ sơ y tế">
                 <div className="bms-avatar-circle">{initial}</div>
                 <div className="bms-user-text">
@@ -307,6 +309,7 @@ export default function PortalNavbar({ user: propUser = null }) {
               >
                 Bàn Làm Việc
               </Link>
+              <NotificationBell placement="bottom-end" compact />
               <div className="bms-user-profile-tile">
                 <div className="bms-avatar-circle bms-avatar-staff">{initial}</div>
                 <div className="bms-user-text">

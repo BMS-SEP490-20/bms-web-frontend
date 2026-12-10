@@ -9,8 +9,8 @@
 import '../view-shifts.css';
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Row, Col, Badge, Spinner, Modal, Button, Card } from 'react-bootstrap';
-import { Calendar, Clock, CheckCircle2, Stethoscope, DoorOpen, Users, ArrowRight, Plus, CalendarCheck, Hospital, Info as LucideInfo, X as LucideX, UserCheck, FlaskConical, List, Circle, Hourglass, Ban } from 'lucide-react';
+import { Row, Col, Badge, Spinner, Modal, Button, Card, Form, Alert } from 'react-bootstrap';
+import { Calendar, Clock, CheckCircle2, Stethoscope, DoorOpen, Users, ArrowRight, Plus, CalendarCheck, Hospital, Info as LucideInfo, X as LucideX, UserCheck, FlaskConical, List, Circle, Hourglass, Ban, SquarePen, Trash2 } from 'lucide-react';
 import TablePagination, { usePagination } from '../../../components/ui/TablePagination';
 import { WeeklyShiftTimetable, getMonday, addDays, toIsoDateStr, getShiftRoleCategory } from '../../schedule/components/WeeklyShiftTimetable';
 import { resolveStaffProfileMOH } from '../../schedule/utils/shiftStaffUtils';
@@ -29,8 +29,13 @@ export function ViewShiftsPage() {
     return hasRole(storedUser, ROLES.ADMIN, ROLES.MANAGER) || ['admin', 'manager'].includes((userRole || '').toLowerCase());
   }, [storedUser, userRole]);
 
+  const isScheduleOwner = useMemo(() => {
+    return hasRole(storedUser, ROLES.DOCTOR, ROLES.LAB, ROLES.RECEPTIONIST)
+      || ['doctor', 'lab', 'labtech', 'labhead', 'receptionist'].includes((userRole || '').toLowerCase());
+  }, [storedUser, userRole]);
+
   const currentUserId = useMemo(() => {
-    return String(user?.id || user?.userId || user?.UserId || storedUser?.id || storedUser?.userId || storedUser?.UserId || '').trim();
+    return String(user?.id || user?.userId || user?.UserId || user?.sub || storedUser?.id || storedUser?.userId || storedUser?.UserId || storedUser?.sub || '').trim();
   }, [user, storedUser]);
 
   const currentUserName = useMemo(() => {
@@ -53,8 +58,48 @@ export function ViewShiftsPage() {
   const [to, setTo] = useState(() => toIsoDateStr(addDays(getMonday(new Date()), 6)));
   const [shifts, setShifts] = useState([]);
   const [error, setError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('all');
+  const [reloadTick, setReloadTick] = useState(0);
+
+  // Personal Schedule CRUD state (UC50–UC52 for Doctor / Lab / Receptionist)
+  const SHIFT_TIME_DEFAULTS = {
+    Morning: { start: '07:00', end: '11:30' },
+    Afternoon: { start: '13:00', end: '17:00' },
+    Evening: { start: '17:00', end: '20:00' },
+    Night: { start: '20:00', end: '23:00' },
+    FullDay: { start: '07:00', end: '17:00' },
+  };
+  const [rooms, setRooms] = useState([]);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [editingShiftId, setEditingShiftId] = useState(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [deletingSchedule, setDeletingSchedule] = useState(false);
+  const [scheduleFormError, setScheduleFormError] = useState(null);
+  const [detailError, setDetailError] = useState(null);
+  const [scheduleForm, setScheduleForm] = useState({
+    shiftDate: toIsoDateStr(new Date()),
+    shiftType: 'Morning',
+    shiftStart: '07:00',
+    shiftEnd: '11:30',
+    roomId: 'ROOM-101',
+    maxPatients: 30,
+    notes: '',
+  });
+
+  useEffect(() => {
+    if (!isScheduleOwner || canManageShifts) return;
+    let cancelled = false;
+    viewShiftApi.getRooms()
+      .then((list) => {
+        if (!cancelled && Array.isArray(list) && list.length > 0) {
+          setRooms(list);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isScheduleOwner, canManageShifts]);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,7 +119,7 @@ export function ViewShiftsPage() {
     return () => {
       cancelled = true;
     };
-  }, [from, to]);
+  }, [from, to, reloadTick]);
 
   const sourceShifts = useMemo(() => (Array.isArray(shifts) ? shifts : []), [shifts]);
 
@@ -177,7 +222,130 @@ export function ViewShiftsPage() {
 
   const handleOpenShiftDetail = (shift) => {
     setSelectedShift(shift);
+    setDetailError(null);
     setShowShiftDetailModal(true);
+  };
+
+  /** Opens the Personal Schedule modal in Create mode (UC50). */
+  const handleOpenCreatePersonal = () => {
+    const defaultRoom = rooms[0]?.id || rooms[0]?.roomId || (isLab ? 'LAB-ROOM-201' : 'ROOM-101');
+    setEditingShiftId(null);
+    setScheduleFormError(null);
+    setScheduleForm({
+      shiftDate: toIsoDateStr(new Date()),
+      shiftType: 'Morning',
+      shiftStart: '07:00',
+      shiftEnd: '11:30',
+      roomId: defaultRoom,
+      maxPatients: 30,
+      notes: '',
+    });
+    setShowScheduleModal(true);
+  };
+
+  /** Opens the Personal Schedule modal in Edit mode for the selected shift (UC51). */
+  const handleOpenEditPersonal = (shift) => {
+    if (!shift) return;
+    const stType = shift.shiftType || 'Morning';
+    const def = SHIFT_TIME_DEFAULTS[stType] || SHIFT_TIME_DEFAULTS.Morning;
+    const rawDate = shift.shiftDate ? String(shift.shiftDate).slice(0, 10) : toIsoDateStr(new Date());
+    setShowShiftDetailModal(false);
+    setEditingShiftId(shift.id || shift._id);
+    setScheduleFormError(null);
+    setScheduleForm({
+      shiftDate: rawDate,
+      shiftType: stType,
+      shiftStart: shift.shiftStart || def.start,
+      shiftEnd: shift.shiftEnd || def.end,
+      roomId: shift.roomId || rooms[0]?.id || 'ROOM-101',
+      maxPatients: Number(shift.maxPatients) || 30,
+      notes: shift.notes || '',
+    });
+    setShowScheduleModal(true);
+  };
+
+  /** Validates and submits Create or Update personal schedule request (UC50 / UC51). */
+  const handleSavePersonalSchedule = async (e) => {
+    e.preventDefault();
+    setScheduleFormError(null);
+
+    const todayIso = toIsoDateStr(new Date());
+    if (!editingShiftId && (!scheduleForm.shiftDate || scheduleForm.shiftDate < todayIso)) {
+      setScheduleFormError('Không thể tạo lịch cá nhân trong quá khứ (MSG-ERR-SCHED-01).');
+      return;
+    }
+    if (!scheduleForm.roomId?.trim()) {
+      setScheduleFormError('Vui lòng chọn phòng làm việc.');
+      return;
+    }
+    if (!scheduleForm.shiftStart || !scheduleForm.shiftEnd || scheduleForm.shiftStart >= scheduleForm.shiftEnd) {
+      setScheduleFormError('Giờ bắt đầu phải trước giờ kết thúc trong cùng ngày (MSG-ERR-SCHED-05).');
+      return;
+    }
+    const maxP = Number(scheduleForm.maxPatients);
+    if (!Number.isInteger(maxP) || maxP < 1 || maxP > 200) {
+      setScheduleFormError('Số bệnh nhân tối đa phải là số nguyên từ 1 đến 200.');
+      return;
+    }
+    if ((scheduleForm.notes || '').length > 300) {
+      setScheduleFormError('Ghi chú tối đa 300 ký tự.');
+      return;
+    }
+
+    try {
+      setSavingSchedule(true);
+      if (editingShiftId) {
+        await viewShiftApi.updatePersonalSchedule(editingShiftId, {
+          shiftType: scheduleForm.shiftType,
+          roomId: scheduleForm.roomId.trim(),
+          shiftStart: scheduleForm.shiftStart,
+          shiftEnd: scheduleForm.shiftEnd,
+          maxPatients: maxP,
+          notes: scheduleForm.notes.trim() || null,
+        });
+        setSuccessMsg('Đã cập nhật lịch cá nhân thành công.');
+      } else {
+        await viewShiftApi.createPersonalSchedule({
+          doctorId: currentUserId,
+          employeeName: currentUserName || 'Nhân viên y tế',
+          shiftDate: `${scheduleForm.shiftDate}T00:00:00Z`,
+          shiftType: scheduleForm.shiftType,
+          roomId: scheduleForm.roomId.trim(),
+          shiftStart: scheduleForm.shiftStart,
+          shiftEnd: scheduleForm.shiftEnd,
+          maxPatients: maxP,
+          notes: scheduleForm.notes.trim() || null,
+        });
+        setSuccessMsg('Đã tạo lịch cá nhân mới thành công.');
+      }
+      setShowScheduleModal(false);
+      setReloadTick((n) => n + 1);
+      setTimeout(() => setSuccessMsg(null), 4000);
+    } catch (err) {
+      setScheduleFormError(err?.message || 'Không thể lưu lịch cá nhân.');
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
+
+  /** Deletes an unused personal schedule shift owned by the current user (UC52). */
+  const handleDeletePersonalSchedule = async (shift) => {
+    const id = shift?.id || shift?._id;
+    if (!id) return;
+    if (!window.confirm('Bạn có chắc chắn muốn xóa lịch cá nhân này?')) return;
+    try {
+      setDeletingSchedule(true);
+      setDetailError(null);
+      await viewShiftApi.deletePersonalSchedule(id);
+      setShowShiftDetailModal(false);
+      setSuccessMsg('Đã xóa lịch cá nhân thành công.');
+      setReloadTick((n) => n + 1);
+      setTimeout(() => setSuccessMsg(null), 4000);
+    } catch (err) {
+      setDetailError(err?.message || 'Không thể xóa lịch cá nhân này.');
+    } finally {
+      setDeletingSchedule(false);
+    }
   };
 
   const filtered = myVisibleShifts.filter((s) => {
@@ -217,8 +385,30 @@ export function ViewShiftsPage() {
               <span>Phân Bổ &amp; Xếp Lịch Ca Trực</span>
             </button>
           )}
+          {isScheduleOwner && !canManageShifts && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm d-flex align-items-center gap-2 fw-semibold px-3 py-2 text-white rounded-pill"
+              style={{
+                background: '#1E60E6',
+                borderColor: '#1E60E6'
+              }}
+              onClick={handleOpenCreatePersonal}
+              title="Tạo khung lịch cá nhân mới (UC50)"
+            >
+              <Plus size={14} />
+              <span>Tạo Lịch Cá Nhân</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {successMsg && (
+        <div className="alert alert-success shadow-sm mb-4 d-flex align-items-center justify-content-between" role="alert" style={{ borderRadius: 14 }}>
+          <span>{successMsg}</span>
+          <button type="button" className="btn-close" aria-label="Đóng" onClick={() => setSuccessMsg(null)} />
+        </div>
+      )}
 
       {error && (
         <div className="alert alert-danger shadow-sm mb-4" role="alert" style={{ borderRadius: 14 }}>
@@ -685,16 +875,214 @@ export function ViewShiftsPage() {
             );
           })()}
         </Modal.Body>
-        <Modal.Footer className="bg-white border-top py-3 px-4 d-flex justify-content-end">
-          <Button
-            variant="secondary"
-            onClick={() => setShowShiftDetailModal(false)}
-            className="px-4 py-2 rounded-3 fw-semibold"
-          >
-            <LucideX className="me-2"  size="1em"/>
-            Đóng
-          </Button>
+        <Modal.Footer className="bg-white border-top py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div className="d-flex align-items-center gap-2">
+            {detailError && (
+              <span className="text-danger small fw-semibold">{detailError}</span>
+            )}
+          </div>
+          <div className="d-flex align-items-center gap-2">
+            {isScheduleOwner && !canManageShifts && selectedShift && (
+              <>
+                <Button
+                  variant="outline-primary"
+                  onClick={() => handleOpenEditPersonal(selectedShift)}
+                  className="px-3 py-2 rounded-3 fw-semibold d-flex align-items-center gap-1"
+                >
+                  <SquarePen size={15} />
+                  <span>Chỉnh sửa</span>
+                </Button>
+                <Button
+                  variant="outline-danger"
+                  disabled={deletingSchedule}
+                  onClick={() => handleDeletePersonalSchedule(selectedShift)}
+                  className="px-3 py-2 rounded-3 fw-semibold d-flex align-items-center gap-1"
+                >
+                  <Trash2 size={15} />
+                  <span>{deletingSchedule ? 'Đang xóa...' : 'Xóa lịch'}</span>
+                </Button>
+              </>
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => setShowShiftDetailModal(false)}
+              className="px-4 py-2 rounded-3 fw-semibold"
+            >
+              <LucideX className="me-2"  size="1em"/>
+              Đóng
+            </Button>
+          </div>
         </Modal.Footer>
+      </Modal>
+
+      <Modal
+        show={showScheduleModal}
+        onHide={() => setShowScheduleModal(false)}
+        centered
+        contentClassName="border-0 shadow-lg rounded-4 overflow-hidden"
+      >
+        <Modal.Header closeButton className="bg-white border-bottom py-3 px-4">
+          <Modal.Title className="fw-bold fs-5 text-dark d-flex align-items-center gap-2">
+            <Calendar className="text-primary" size={19} />
+            {editingShiftId ? 'Chỉnh Sửa Lịch Cá Nhân' : 'Tạo Lịch Cá Nhân Mới'}
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleSavePersonalSchedule}>
+          <Modal.Body className="p-4 bg-light">
+            {scheduleFormError && (
+              <Alert variant="danger" className="py-2 px-3 small rounded-3 mb-3">
+                {scheduleFormError}
+              </Alert>
+            )}
+            <Row className="g-3">
+              <Col xs={12} md={6}>
+                <Form.Group>
+                  <Form.Label className="small fw-semibold text-dark">
+                    Ngày làm việc <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="date"
+                    required
+                    disabled={Boolean(editingShiftId)}
+                    min={editingShiftId ? undefined : toIsoDateStr(new Date())}
+                    value={scheduleForm.shiftDate}
+                    onChange={(e) => setScheduleForm((p) => ({ ...p, shiftDate: e.target.value }))}
+                  />
+                </Form.Group>
+              </Col>
+              <Col xs={12} md={6}>
+                <Form.Group>
+                  <Form.Label className="small fw-semibold text-dark">
+                    Loại ca <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    value={scheduleForm.shiftType}
+                    onChange={(e) => {
+                      const nextType = e.target.value;
+                      const def = SHIFT_TIME_DEFAULTS[nextType] || SHIFT_TIME_DEFAULTS.Morning;
+                      setScheduleForm((p) => ({
+                        ...p,
+                        shiftType: nextType,
+                        shiftStart: def.start,
+                        shiftEnd: def.end,
+                      }));
+                    }}
+                  >
+                    <option value="Morning">Ca Sáng (07:00 – 11:30)</option>
+                    <option value="Afternoon">Ca Chiều (13:00 – 17:00)</option>
+                    <option value="Evening">Ca Tối (17:00 – 20:00)</option>
+                    <option value="Night">Ca Đêm (20:00 – 23:00)</option>
+                    <option value="FullDay">Ca Cả Ngày (07:00 – 17:00)</option>
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+              <Col xs={6}>
+                <Form.Group>
+                  <Form.Label className="small fw-semibold text-dark">
+                    Giờ bắt đầu <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="time"
+                    required
+                    value={scheduleForm.shiftStart}
+                    onChange={(e) => setScheduleForm((p) => ({ ...p, shiftStart: e.target.value }))}
+                  />
+                </Form.Group>
+              </Col>
+              <Col xs={6}>
+                <Form.Group>
+                  <Form.Label className="small fw-semibold text-dark">
+                    Giờ kết thúc <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="time"
+                    required
+                    value={scheduleForm.shiftEnd}
+                    onChange={(e) => setScheduleForm((p) => ({ ...p, shiftEnd: e.target.value }))}
+                  />
+                </Form.Group>
+              </Col>
+              <Col xs={12} md={7}>
+                <Form.Group>
+                  <Form.Label className="small fw-semibold text-dark">
+                    Phòng làm việc <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Select
+                    required
+                    value={scheduleForm.roomId}
+                    onChange={(e) => setScheduleForm((p) => ({ ...p, roomId: e.target.value }))}
+                  >
+                    {rooms.length > 0 ? (
+                      rooms.map((r) => {
+                        const rid = r.id || r.roomId || r._id;
+                        const rname = r.name || r.roomName || rid;
+                        return (
+                          <option key={rid} value={rid}>
+                            {rname} ({rid})
+                          </option>
+                        );
+                      })
+                    ) : (
+                      <>
+                        <option value="ROOM-101">Phòng khám Huyết học Tổng quát 1 (ROOM-101)</option>
+                        <option value="ROOM-102">Phòng khám Nội tiết – Chuyển hóa (ROOM-102)</option>
+                        <option value="LAB-ROOM-201">Phòng Phân tích Huyết học &amp; Đông máu (LAB-ROOM-201)</option>
+                      </>
+                    )}
+                  </Form.Select>
+                </Form.Group>
+              </Col>
+              <Col xs={12} md={5}>
+                <Form.Group>
+                  <Form.Label className="small fw-semibold text-dark">
+                    Công suất tối đa (1–200) <span className="text-danger">*</span>
+                  </Form.Label>
+                  <Form.Control
+                    type="number"
+                    min={1}
+                    max={200}
+                    required
+                    value={scheduleForm.maxPatients}
+                    onChange={(e) => setScheduleForm((p) => ({ ...p, maxPatients: e.target.value }))}
+                  />
+                </Form.Group>
+              </Col>
+              <Col xs={12}>
+                <Form.Group>
+                  <Form.Label className="small fw-semibold text-dark">
+                    Ghi chú (tối đa 300 ký tự)
+                  </Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    rows={2}
+                    maxLength={300}
+                    placeholder="VD: Khám chuyên khoa huyết học, hội chẩn ca sáng..."
+                    value={scheduleForm.notes}
+                    onChange={(e) => setScheduleForm((p) => ({ ...p, notes: e.target.value }))}
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
+          </Modal.Body>
+          <Modal.Footer className="bg-white border-top py-3 px-4 d-flex justify-content-end gap-2">
+            <Button
+              variant="outline-secondary"
+              onClick={() => setShowScheduleModal(false)}
+              className="px-3 py-2 rounded-3 fw-semibold"
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={savingSchedule}
+              className="px-4 py-2 rounded-3 fw-semibold"
+              style={{ background: '#1E60E6', borderColor: '#1E60E6' }}
+            >
+              {savingSchedule ? 'Đang lưu...' : (editingShiftId ? 'Lưu Thay Đổi' : 'Tạo Lịch Cá Nhân')}
+            </Button>
+          </Modal.Footer>
+        </Form>
       </Modal>
     </div>
   );

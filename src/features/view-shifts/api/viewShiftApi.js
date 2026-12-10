@@ -5,7 +5,9 @@
  */
 
 const rawBase = import.meta.env.VITE_API_BASE_URL || '/api';
-const BASE = (rawBase.endsWith('/api') ? rawBase : `${rawBase.replace(/\/+$/, '')}/api`) + '/shifts';
+const API_ROOT = rawBase.endsWith('/api') ? rawBase : `${rawBase.replace(/\/+$/, '')}/api`;
+const BASE = `${API_ROOT}/shifts`;
+const SCHEDULES_BASE = `${API_ROOT}/schedules`;
 
 function authHeaders() {
   const token =
@@ -69,9 +71,68 @@ async function byDay(date) {
   return unwrapItems(data);
 }
 
+/**
+ * Fetches available clinical and laboratory rooms for shift assignment dropdowns.
+ * @returns {Promise<Array<{id: string, name: string}>>}
+ */
+async function getRooms() {
+  const res = await fetch(`${BASE}/rooms`, { headers: authHeaders() });
+  const data = await handle(res);
+  return unwrapItems(data);
+}
+
+/**
+ * Creates a personal schedule shift for the authenticated staff member (UC50).
+ * @param {Object} payload CreateShiftRequest payload.
+ * @returns {Promise<Object>} Created ShiftDto.
+ */
+async function createPersonalSchedule(payload) {
+  const res = await fetch(SCHEDULES_BASE, {
+    method: 'POST',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return handle(res);
+}
+
+/**
+ * Updates an existing personal schedule shift owned by the authenticated staff member (UC51).
+ * @param {string} id Shift identifier.
+ * @param {Object} payload UpdateShiftRequest payload.
+ * @returns {Promise<Object>} Updated ShiftDto.
+ */
+async function updatePersonalSchedule(id, payload) {
+  const res = await fetch(`${SCHEDULES_BASE}/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return handle(res);
+}
+
+/**
+ * Deletes an unused personal schedule shift owned by the authenticated staff member (UC52).
+ * @param {string} id Shift identifier.
+ * @returns {Promise<void>}
+ */
+async function deletePersonalSchedule(id) {
+  const res = await fetch(`${SCHEDULES_BASE}/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || err.Message || err.title || err.detail || `HTTP ${res.status}`);
+  }
+}
+
 export const viewShiftApi = {
   list,
   byDay,
+  getRooms,
+  createPersonalSchedule,
+  updatePersonalSchedule,
+  deletePersonalSchedule,
 };
 
 export default viewShiftApi;

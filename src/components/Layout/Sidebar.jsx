@@ -64,6 +64,7 @@ const MENU_SECTIONS = [
       { id: 'mgr-biochem', path: '/laboratory/biochemical-results', label: 'Tra Cứu Kết Quả Sinh Hóa & XN', icon: Search, roles: [MANAGER] },
       { id: 'mgr-qc', path: '/qc/management', label: 'Kiểm Soát Chất Lượng (QC)', icon: FlaskConical, roles: [MANAGER] },
       { id: 'mgr-qc-flags', path: '/manager/qc-flags', label: 'Cảnh Báo & Khóa Máy (QC)', icon: AlertTriangle, roles: [MANAGER] },
+      { id: 'mgr-sample-timeline', path: '/laboratory/sample-timeline', label: 'Tiến Trình Ống Mẫu (Timeline)', icon: History, roles: [MANAGER] },
       { id: 'mgr-schedule', path: '/manage/schedule', label: 'Phân Bổ & Xếp Lịch Ca Trực', icon: Clock, roles: [MANAGER] }
     ]
   },
@@ -117,6 +118,7 @@ const MENU_SECTIONS = [
     roles: [LAB],
     items: [
       { id: 'lab-batches', path: '/laboratory/batches', label: 'Quản Lý Lô Mẫu (Batch)', icon: ClipboardCheck, roles: [LAB] },
+      { id: 'lab-sample-timeline', path: '/laboratory/sample-timeline', label: 'Tiến Trình Ống Mẫu (Timeline)', icon: History, roles: [LAB] },
       { id: 'lab-specimen-history', path: '/laboratory/specimens/history', label: 'Lịch Sử & Truy Vết Mẫu', icon: History, roles: [LAB] },
       { id: 'lab-trace-origin', path: '/laboratory/trace', label: 'Truy Xuất Nguồn Gốc Mẫu', icon: Search, roles: [LAB] },
       { id: 'lab-test-notes', path: '/laboratory/test-notes', label: 'Ghi Chú Xét Nghiệm', icon: FileText, roles: [LAB] },
@@ -132,6 +134,7 @@ const MENU_SECTIONS = [
       { id: 'doc-order', path: '/doctor/orders/create', label: 'Chỉ Định Xét Nghiệm', icon: FileText, roles: [DOCTOR] },
       { id: 'doc-biochem', path: '/laboratory/biochemical-results', label: 'Duyệt Kết Quả Xét Nghiệm', icon: CheckCircle2, roles: [DOCTOR] },
       { id: 'doc-emr', path: '/doctor/emr', label: 'Bệnh Án & Kết Luận Chẩn Đoán', icon: FileHeart, roles: [DOCTOR] },
+      { id: 'doc-medical-notes', path: '/doctor/medical-notes', label: 'Ghi Chú Y Khoa (EMR)', icon: FileText, roles: [DOCTOR] },
       { id: 'doc-notifs', path: '/laboratory/notifications', label: 'Thông Báo Kết Quả Xét Nghiệm', icon: Bell, roles: [DOCTOR] }
     ]
   },
@@ -142,6 +145,7 @@ const MENU_SECTIONS = [
       { id: 'doc-assessments', path: '/medical-assessments', label: 'Đánh Giá Lâm Sàng (ICD-10)', icon: ClipboardCheck, roles: [DOCTOR] },
       { id: 'doc-appointments', path: '/appointments', label: 'Danh Sách Lịch Hẹn Khám', icon: Calendar, roles: [DOCTOR] },
       { id: 'doc-patients', path: '/patients', label: 'Hồ Sơ Bệnh Nhân', icon: Users, roles: [DOCTOR] },
+      { id: 'doc-sample-timeline', path: '/laboratory/sample-timeline', label: 'Tiến Trình Ống Mẫu (Timeline)', icon: History, roles: [DOCTOR] },
       { id: 'doc-shifts', path: '/shifts/view', label: 'Lịch Ca Trực Của Tôi', icon: Clock, roles: [DOCTOR] }
     ]
   },

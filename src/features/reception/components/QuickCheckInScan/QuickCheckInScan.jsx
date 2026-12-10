@@ -334,7 +334,7 @@ const QuickCheckInScan = ({
             aspectRatio: 1.0,
 
             showTorchButtonIfSupported: true,
-            showZoomSliderIfSupported: true,
+            showZoomSliderIfSupported: false,
             rememberLastUsedCamera: true
           },
           false

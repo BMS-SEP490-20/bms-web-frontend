@@ -4,7 +4,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../../config/api';
-import PriceExceptionBadge from '../../../shared/components/PriceExceptionBadge';
 import './ProcessPaymentPage.css';
 
 function money(value) {
@@ -58,7 +57,6 @@ function Invoice({ checkout, paymentMethod, onSwitchMethod, onDone, onBack, onSi
           <dt>Số tiền</dt>
           <dd>
             <div>{money(checkout.amount)}</div>
-            <PriceExceptionBadge price={checkout.amount} className="mt-1" />
           </dd>
         </div>
       </dl>

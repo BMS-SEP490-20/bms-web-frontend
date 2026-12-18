@@ -16,7 +16,6 @@ import { searchTestPackages } from '../api/catalogApi';
 import { patientFeedbackService, buildPackageRatingsMap, lookupPackageRating } from '../../../services/patientFeedbackService';
 import PackageRatingPill from '../components/PackageRatingPill';
 import usePageTransition from '../../../shared/hooks/usePageTransition';
-import PriceExceptionBadge, { isPriceException } from '../../../shared/components/PriceExceptionBadge';
 import '../../home/landing-sections.css';
 
 export default function PricingPage({ embedded = false }) {
@@ -444,13 +443,9 @@ export default function PricingPage({ embedded = false }) {
                         <div className="fw-bold font-monospace" style={{ fontSize: '16.5px', color: '#0F172A', letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
                           {Number(item.price).toLocaleString('vi-VN')} ₫
                         </div>
-                        {isPriceException(item.price) ? (
-                          <PriceExceptionBadge price={item.price} className="mt-1" style={{ fontSize: '11px' }} />
-                        ) : (
-                          <div className="text-muted" style={{ fontSize: '11px' }}>
-                            Đã gồm VAT &amp; vật tư
-                          </div>
-                        )}
+                        <div className="text-muted" style={{ fontSize: '11px' }}>
+                          Đã gồm VAT &amp; vật tư
+                        </div>
                       </div>
 
                       <div className="d-flex align-items-center gap-2">

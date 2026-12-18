@@ -24,7 +24,6 @@ import PackageDetailModal from "../components/PackageDetailModal.jsx";
 import "../../user-management/pages/RolesManagementPage.css";
 
 import { ROLES, hasRole, getStoredUser } from "../../../constants/roles";
-import PriceExceptionBadge from "../../../shared/components/PriceExceptionBadge";
 
 /**
  * Normalizes array payloads from diverse backend wrapper envelope formats.
@@ -414,7 +413,6 @@ export default function ServicePackagesPage({ onBack }) {
                                                 ) : (
                                                     <div className="fw-bold" style={{ color: '#1E60E6', fontSize: 15 }}>{formatMoney(pkg.price)}</div>
                                                 )}
-                                                <PriceExceptionBadge price={pkg.price} className="mt-1" />
                                             </td>
                                             <td className="bms-align-center" style={{ whiteSpace: "nowrap" }}>
                                                 <span className={`bms-status-pill ${pkg.isActive ? "active" : "inactive"}`} style={{ whiteSpace: "nowrap" }}>

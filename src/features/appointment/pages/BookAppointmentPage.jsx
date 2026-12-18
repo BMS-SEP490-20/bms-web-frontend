@@ -8,7 +8,6 @@
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Calendar, Clock, Stethoscope, Hospital as LucideHospital, CheckCircle2, TestTube2, Info, ArrowRight, CalendarCheck, IdCard, Phone, FileHeart, MapPin, FileText, AlertTriangle, Search, Lock, Banknote, QrCode } from 'lucide-react';
-import PriceExceptionBadge from '../../../shared/components/PriceExceptionBadge';
 import '../appointment.css';
 import api from '../../../config/api';
 import { useBookAppointment } from '../hooks/useBookAppointment';
@@ -851,7 +850,6 @@ export function BookAppointmentPage({
                 >
                   {new Intl.NumberFormat('vi-VN').format(pkgPrice)} đ
                 </div>
-                <PriceExceptionBadge price={pkgPrice} className="mt-2" />
               </dd>
             </div>
           </dl>
@@ -1219,7 +1217,6 @@ export function BookAppointmentPage({
                                 <span className="d-block">
                                   {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pkg.price || 0)}
                                 </span>
-                                <PriceExceptionBadge price={pkg.price} className="mt-1" style={{ fontSize: '10px' }} />
                                 {pkg.originalPrice && (
                                   <small className="d-block text-muted text-decoration-line-through fw-normal" style={{ fontSize: '11px' }}>
                                     {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pkg.originalPrice)}
@@ -1613,7 +1610,6 @@ export function BookAppointmentPage({
                               </span>
                             )}
                           </div>
-                          <PriceExceptionBadge price={selectedPackage.price} className="mt-2" style={{ fontSize: '11px' }} />
                         </div>
                       </div>
                     ) : null}

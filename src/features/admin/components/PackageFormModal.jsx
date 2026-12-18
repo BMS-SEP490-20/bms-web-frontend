@@ -325,33 +325,7 @@ export default function PackageFormModal({
       } else {
         await createPackage(payload);
       }
-      if (priceValidation.outOfRange && priceExceptionAccepted) {
-        try {
-          const existing = JSON.parse(localStorage.getItem("bms_package_price_notices") || "[]");
-          const nextNotice = {
-            code: payload.code,
-            name: payload.name,
-            price: payload.price,
-            type: priceValidation.outOfRange,
-            message: "Admin đã tạo, xem, ký và chấp nhận mức giá",
-            signedAt: new Date().toISOString(),
-          };
-          const filtered = Array.isArray(existing)
-            ? existing.filter((x) => x.code !== payload.code)
-            : [];
-          localStorage.setItem("bms_package_price_notices", JSON.stringify([nextNotice, ...filtered]));
-        } catch { }
-      }
-      onSaved(
-        priceValidation.outOfRange && priceExceptionAccepted
-          ? {
-              code: payload.code,
-              name: payload.name,
-              price: payload.price,
-              message: "Admin đã tạo, xem, ký và chấp nhận mức giá",
-            }
-          : null
-      );
+      onSaved();
     } catch (err) {
       setError(
         err.response?.data?.message ||

@@ -12,7 +12,6 @@ import { FaVial, FaClock, FaExclamationCircle } from 'react-icons/fa';
 import BmsPackageIcon from '../../../shared/components/kit/BmsPackageIcon';
 import { getCategoryIconKey } from '../../../shared/components/kit/bmsIconMaps';
 import PackageRatingPill from './PackageRatingPill';
-import PriceExceptionBadge from '../../../shared/components/PriceExceptionBadge';
 
 /**
  * Formats numeric price into standard Vietnamese currency string.
@@ -248,7 +247,6 @@ export default function ServiceCard({ package: pkgProp, pkg: directPkg, ratingSu
           >
             {formatVnd(pkg.price)}
           </div>
-          <PriceExceptionBadge price={pkg.price} className="mt-1" />
         </div>
 
         <div className="d-flex gap-2">

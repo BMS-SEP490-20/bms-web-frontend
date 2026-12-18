@@ -24,7 +24,6 @@ import PackageReviewsSection from '../components/PackageReviewsSection';
 import { patientFeedbackService, buildPackageRatingsMap, lookupPackageRating } from '../../../services/patientFeedbackService';
 import usePageTransition from '../../../shared/hooks/usePageTransition';
 import { fetchServiceCatalog, searchTestPackages, fetchServiceById } from '../api/catalogApi';
-import PriceExceptionBadge from '../../../shared/components/PriceExceptionBadge';
 
 const DEFAULT_CATEGORIES = [
   'Tất Cả Gói Khám',
@@ -454,7 +453,6 @@ export default function ServiceCatalogPage() {
                         <div className="fw-bold fs-5 tabular-nums" style={{ color: '#0F172A' }}>
                           {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(featuredItem.price)}
                         </div>
-                        <PriceExceptionBadge price={featuredItem.price} className="mt-1" />
                       </div>
 
                       <div className="d-flex gap-2">
@@ -959,7 +957,6 @@ export default function ServiceCatalogPage() {
                       <div className="fw-bold tabular-nums" style={{ fontSize: '19px', color: '#0F172A', lineHeight: '1.2' }}>
                         {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(pkg.price)}
                       </div>
-                      <PriceExceptionBadge price={pkg.price} className="mt-1" />
                     </div>
 
                     <div className="d-flex align-items-center gap-2 mt-1">

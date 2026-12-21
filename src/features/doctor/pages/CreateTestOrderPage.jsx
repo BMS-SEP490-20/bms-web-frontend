@@ -20,7 +20,7 @@ import {
   submitDraftTestOrder,
   updateTestOrderStatus
 } from "../api/testOrderApi";
-import { getPackages, getTestCriteria } from "../../admin/api/packageApi";
+import { getPackages } from "../../admin/api/packageApi";
 import { receptionApi } from "../../reception/api/receptionApi";
 import { getAppointments } from "../../appointment/api/appointmentApi";
 import { medicalRecordApi } from "../api/medicalRecordApi";
@@ -183,17 +183,13 @@ export default function CreateTestOrderPage() {
     (async () => {
       setLoadingCatalog(true);
       try {
-        const [pkgsRes, criteriaRes] = await Promise.allSettled([
-          getPackages({ pageSize: 80 }),
-          getTestCriteria()
-        ]);
+        const pkgsRes = await getPackages({ pageSize: 100 });
         const merged = [];
         const seen = new Set();
 
-        const pkgs = pkgsRes.status === "fulfilled"
-          ? (Array.isArray(pkgsRes.value) ? pkgsRes.value : (pkgsRes.value?.items || []))
-          : [];
+        const pkgs = Array.isArray(pkgsRes) ? pkgsRes : (pkgsRes?.items || []);
         pkgs.forEach((pkg) => {
+          if (pkg.isActive === false) return;
           const cleanCode = (pkg.packageCode || pkg.code || "").trim().toUpperCase();
           if (!cleanCode || seen.has(cleanCode)) return;
           seen.add(cleanCode);
@@ -205,34 +201,14 @@ export default function CreateTestOrderPage() {
             tubeType: pkg.sampleTube || "Serum-Đỏ/Vàng & EDTA-Tím",
             turnaroundTime: pkg.tat && pkg.tat.length > 25 ? "~2–4h" : (pkg.tat || "~2h"),
             preparationNotes: pkg.preparationNotes || "Nhịn ăn 8–12h nếu có chỉ định",
-            price: pkg.discountPrice || pkg.price || 0,
+            price: Number(pkg.price) || 0,
             isPackage: true
-          });
-        });
-
-        const criteria = criteriaRes.status === "fulfilled"
-          ? (Array.isArray(criteriaRes.value) ? criteriaRes.value : (criteriaRes.value?.items || []))
-          : [];
-        criteria.forEach((c) => {
-          const cleanCode = (c.code || c.testCriteriaCode || c.criterionCode || "").trim().toUpperCase();
-          if (!cleanCode || seen.has(cleanCode)) return;
-          seen.add(cleanCode);
-          merged.push({
-            id: c.id,
-            code: cleanCode,
-            name: c.name || c.testName || c.criterionName,
-            category: c.category || "Sinh hóa",
-            tubeType: c.sampleType || "Serum-Đỏ/Vàng",
-            turnaroundTime: "~1.5h",
-            preparationNotes: c.preparationNotes || "Theo quy định tiền phân tích",
-            price: c.price || 80000,
-            isPackage: false
           });
         });
 
         if (!cancelled) setCatalog(merged);
       } catch (err) {
-        console.error("Lỗi tải danh mục xét nghiệm:", err);
+        console.error("Lỗi tải danh mục gói xét nghiệm:", err);
       } finally {
         if (!cancelled) setLoadingCatalog(false);
       }
@@ -695,6 +671,7 @@ export default function CreateTestOrderPage() {
   const availableExtraCatalog = useMemo(() => {
     const q = normalizeViText(extraSearch.trim());
     return catalog.filter((pkg) => {
+      if (!pkg.isPackage) return false;
       const codeUpper = String(pkg.code || "").toUpperCase();
       if (!codeUpper || alreadyOrderedCodes.has(codeUpper)) return false;
       if (!q) return true;
@@ -2197,18 +2174,18 @@ export default function CreateTestOrderPage() {
                           )}
                         </div>
 
-                        <div className="position-relative mb-2">
-                          <Search
-                            size={14}
-                            style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", color: "#94A3B8" }}
-                          />
-                          <Form.Control
-                            size="sm"
+                        <div
+                          className="d-flex align-items-center gap-2 mb-2 bg-white border"
+                          style={{ borderRadius: 10, padding: "6px 12px", borderColor: "#E2E8F0" }}
+                        >
+                          <Search size={14} style={{ color: "#94A3B8", flexShrink: 0 }} />
+                          <input
                             type="text"
                             value={extraSearch}
                             onChange={(e) => setExtraSearch(e.target.value)}
                             placeholder="Tìm thêm gói xét nghiệm bổ sung theo tên hoặc mã (VD: Đường huyết, Mỡ máu, Gan...)..."
-                            style={{ paddingLeft: 32, borderRadius: 10, fontSize: "12.5px" }}
+                            className="w-100 border-0 bg-transparent"
+                            style={{ fontSize: "12.5px", outline: "none", color: "#0F172A" }}
                           />
                         </div>
 
@@ -2359,9 +2336,16 @@ export default function CreateTestOrderPage() {
         </Modal.Body>
 
         <Modal.Footer
-          className="d-flex justify-content-between align-items-center"
+          className="d-flex flex-column align-items-stretch gap-2"
           style={{ backgroundColor: "#FFFFFF", borderTop: "1px solid #E2E8F0", padding: "14px 24px" }}
         >
+          {modalError && (
+            <Alert variant="danger" dismissible onClose={() => setModalError("")} className="py-2 px-3 mb-0 rounded-3 small">
+              <AlertTriangle className="me-2" size="1em" />
+              {modalError}
+            </Alert>
+          )}
+          <div className="d-flex justify-content-between align-items-center w-100">
           <BsButton
             variant="secondary"
             size="sm"
@@ -2418,6 +2402,7 @@ export default function CreateTestOrderPage() {
               </BsButton>
             </div>
           )}
+          </div>
         </Modal.Footer>
       </Modal>
 

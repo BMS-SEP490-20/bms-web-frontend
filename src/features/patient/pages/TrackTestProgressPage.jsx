@@ -568,7 +568,16 @@ export default function TrackTestProgressPage() {
                                                                     type="button"
                                                                     className="btn btn-sm btn-warning rounded-pill fw-bold"
                                                                     style={{ fontSize: '12px', padding: '4px 12px', color: '#78350F' }}
-                                                                    onClick={() => navigate(`/payments/checkout?orderId=${encodeURIComponent(item.orderId || item.orderNumber)}`)}
+                                                                    onClick={() =>
+                                                                        window.dispatchEvent(
+                                                                            new CustomEvent('bms:open-addon-payment', {
+                                                                                detail: {
+                                                                                    orderId: item.orderId || '',
+                                                                                    orderNumber: item.orderNumber || ''
+                                                                                }
+                                                                            })
+                                                                        )
+                                                                    }
                                                                 >
                                                                     Quét QR thanh toán
                                                                 </button>

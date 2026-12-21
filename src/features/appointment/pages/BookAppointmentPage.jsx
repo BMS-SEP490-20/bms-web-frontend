@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
-import { Calendar, Clock, Stethoscope, Hospital as LucideHospital, CheckCircle2, TestTube2, Info, ArrowRight, CalendarCheck, IdCard, Phone, FileHeart, MapPin, FileText, AlertTriangle, Search, Lock, Banknote, QrCode } from 'lucide-react';
+import { Calendar, Clock, Stethoscope, Hospital as LucideHospital, CheckCircle2, TestTube2, Info, ArrowRight, CalendarCheck, IdCard, Phone, FileHeart, MapPin, FileText, AlertTriangle, Search, Lock, Banknote } from 'lucide-react';
 import '../appointment.css';
 import api from '../../../config/api';
 import { useBookAppointment } from '../hooks/useBookAppointment';
@@ -104,6 +104,10 @@ export function BookAppointmentPage({
 
   const storedUser = useMemo(() => getStoredUser(), []);
   const isReceptionist = useMemo(() => resolveRoleId(storedUser) === ROLES.RECEPTIONIST, [storedUser]);
+  const canCollectCash = useMemo(
+    () => [ROLES.RECEPTIONIST, ROLES.MANAGER, ROLES.ADMIN].includes(resolveRoleId(storedUser)),
+    [storedUser]
+  );
   const lockedPatientFromState = location.state?.lockedPatient || null;
   const preselectedPatientId = searchParams.get('patientId') || lockedPatientFromState?.patientCode || lockedPatientFromState?.id || initialPatientId || '';
   const isPatientLocked = isReceptionist && Boolean(lockedPatientFromState || preselectedPatientId);
@@ -775,7 +779,7 @@ export function BookAppointmentPage({
      * Routes the user to the checkout confirmation page for the selected payment method (CASH or TRANSFER).
      */
     const pay = () => {
-      const selectedMethod = paymentMethod === 'CASH' ? 'CASH' : 'TRANSFER';
+      const selectedMethod = canCollectCash && paymentMethod === 'CASH' ? 'CASH' : 'TRANSFER';
       navigate(
         `/payments/checkout?appointmentId=${result.appointmentId}&code=${result.appointmentCode}&amount=${pkgPrice}&pkgName=${encodeURIComponent(pkgName)}&method=${selectedMethod}`
       );
@@ -855,106 +859,108 @@ export function BookAppointmentPage({
           </dl>
 
           <div className="mb-3">
-            <div className="small fw-bold text-dark mb-2">Chọn phương thức thanh toán</div>
+            <div className="small fw-bold text-dark mb-2">
+              {canCollectCash ? 'Chọn phương thức thanh toán' : 'Phương thức thanh toán trực tuyến'}
+            </div>
             <div className="row g-3">
-              <div className="col-sm-6">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('CASH')}
-                  className="w-100 h-100 text-start d-flex align-items-center"
-                  style={{
-                    cursor: 'pointer',
-                    padding: '14px 16px',
-                    gap: '12px',
-                    borderRadius: '14px',
-                    border: paymentMethod === 'CASH' ? '2px solid #059669' : '1.5px solid #E2E8F0',
-                    backgroundColor: paymentMethod === 'CASH' ? '#ECFDF5' : '#FFFFFF',
-                    boxShadow: paymentMethod === 'CASH'
-                      ? '0 4px 12px rgba(5, 150, 105, 0.12)'
-                      : '0 1px 2px rgba(15, 23, 42, 0.04)',
-                    transition: 'border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease',
-                  }}
-                >
-                  <span
-                    className="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+              {canCollectCash && (
+                <div className="col-sm-6">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('CASH')}
+                    className="w-100 h-100 text-start d-flex align-items-center"
                     style={{
-                      width: '38px',
-                      height: '38px',
-                      borderRadius: '10px',
-                      backgroundColor: paymentMethod === 'CASH' ? '#D1FAE5' : '#F1F5F9',
-                      color: paymentMethod === 'CASH' ? '#059669' : '#475569',
+                      cursor: 'pointer',
+                      padding: '14px 16px',
+                      gap: '12px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      backgroundColor: paymentMethod === 'CASH' ? '#ECFDF5' : '#F8FAFC',
+                      boxShadow: 'none',
+                      transition: 'background-color 0.15s ease',
                     }}
                   >
-                    <Banknote size={19} />
-                  </span>
-                  <div className="flex-grow-1 min-w-0">
-                    <div
-                      className="fw-bold"
+                    <span
+                      className="d-inline-flex align-items-center justify-content-center flex-shrink-0"
                       style={{
-                        fontSize: '14px',
-                        lineHeight: 1.3,
-                        color: paymentMethod === 'CASH' ? '#065F46' : '#0F172A',
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '10px',
+                        backgroundColor: paymentMethod === 'CASH' ? '#D1FAE5' : '#F1F5F9',
+                        color: paymentMethod === 'CASH' ? '#059669' : '#475569',
                       }}
                     >
-                      Thu tiền tại quầy
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '12px',
-                        lineHeight: 1.35,
-                        marginTop: '2px',
-                        color: paymentMethod === 'CASH' ? '#047857' : '#64748B',
-                      }}
-                    >
-                      Mở phiếu xác nhận thu tiền mặt tại quầy
-                    </div>
-                  </div>
-                  <span className="flex-shrink-0 d-inline-flex align-items-center">
-                    {paymentMethod === 'CASH' ? (
-                      <CheckCircle2 size={18} style={{ color: '#059669' }} />
-                    ) : (
-                      <span
+                      <Banknote size={19} />
+                    </span>
+                    <div className="flex-grow-1 min-w-0">
+                      <div
+                        className="fw-bold"
                         style={{
-                          width: '18px',
-                          height: '18px',
-                          borderRadius: '50%',
-                          border: '1.5px solid #CBD5E1',
-                          display: 'inline-block',
+                          fontSize: '14px',
+                          lineHeight: 1.3,
+                          color: paymentMethod === 'CASH' ? '#065F46' : '#0F172A',
                         }}
-                      />
-                    )}
-                  </span>
-                </button>
-              </div>
-              <div className="col-sm-6">
+                      >
+                        Thu tiền tại quầy
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '12px',
+                          lineHeight: 1.35,
+                          marginTop: '2px',
+                          color: paymentMethod === 'CASH' ? '#047857' : '#64748B',
+                        }}
+                      >
+                        Mở phiếu xác nhận thu tiền mặt tại quầy
+                      </div>
+                    </div>
+                    <span className="flex-shrink-0 d-inline-flex align-items-center">
+                      {paymentMethod === 'CASH' ? (
+                        <CheckCircle2 size={18} style={{ color: '#059669' }} />
+                      ) : (
+                        <span
+                          style={{
+                            width: '18px',
+                            height: '18px',
+                            borderRadius: '50%',
+                            border: '1.5px solid #CBD5E1',
+                            display: 'inline-block',
+                          }}
+                        />
+                      )}
+                    </span>
+                  </button>
+                </div>
+              )}
+              <div className={canCollectCash ? 'col-sm-6' : 'col-12'}>
                 <button
                   type="button"
                   onClick={() => setPaymentMethod('TRANSFER')}
                   className="w-100 h-100 text-start d-flex align-items-center"
                   style={{
-                    cursor: 'pointer',
+                    cursor: canCollectCash ? 'pointer' : 'default',
                     padding: '14px 16px',
-                    gap: '12px',
+                    gap: '14px',
                     borderRadius: '14px',
-                    border: paymentMethod === 'TRANSFER' ? '2px solid #1E60E6' : '1.5px solid #E2E8F0',
-                    backgroundColor: paymentMethod === 'TRANSFER' ? '#EEF4FD' : '#FFFFFF',
-                    boxShadow: paymentMethod === 'TRANSFER'
-                      ? '0 4px 12px rgba(30, 96, 230, 0.14)'
-                      : '0 1px 2px rgba(15, 23, 42, 0.04)',
-                    transition: 'border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease',
+                    border: 'none',
+                    backgroundColor: paymentMethod === 'TRANSFER' ? '#F1F5F9' : '#F8FAFC',
+                    boxShadow: 'none',
+                    transition: 'background-color 0.15s ease',
                   }}
                 >
                   <span
                     className="d-inline-flex align-items-center justify-content-center flex-shrink-0"
                     style={{
-                      width: '38px',
-                      height: '38px',
+                      padding: '8px 12px',
                       borderRadius: '10px',
-                      backgroundColor: paymentMethod === 'TRANSFER' ? '#DBEAFE' : '#F1F5F9',
-                      color: paymentMethod === 'TRANSFER' ? '#1E60E6' : '#475569',
+                      backgroundColor: '#FFFFFF',
                     }}
                   >
-                    <QrCode size={19} />
+                    <img
+                      src="/assets/vietqr-logo.svg"
+                      alt="VietQR"
+                      style={{ height: '24px', width: 'auto', display: 'block' }}
+                    />
                   </span>
                   <div className="flex-grow-1 min-w-0">
                     <div
@@ -962,7 +968,7 @@ export function BookAppointmentPage({
                       style={{
                         fontSize: '14px',
                         lineHeight: 1.3,
-                        color: paymentMethod === 'TRANSFER' ? '#1E40AF' : '#0F172A',
+                        color: '#0F172A',
                       }}
                     >
                       Chuyển khoản (VietQR)
@@ -972,7 +978,7 @@ export function BookAppointmentPage({
                         fontSize: '12px',
                         lineHeight: 1.35,
                         marginTop: '2px',
-                        color: paymentMethod === 'TRANSFER' ? '#1D4ED8' : '#64748B',
+                        color: '#64748B',
                       }}
                     >
                       Mở mã QR chuyển khoản ngân hàng
@@ -999,9 +1005,9 @@ export function BookAppointmentPage({
           </div>
 
           <p className="bms-pay-note mb-3">
-            {paymentMethod === 'CASH'
+            {canCollectCash && paymentMethod === 'CASH'
               ? 'Mở phiếu thanh toán tiền mặt để Lễ tân xác nhận đã thu tiền và in hóa đơn tại quầy.'
-              : 'Chỗ được giữ 15 phút. Thanh toán chuyển khoản để xác nhận lịch và nhận mã check-in.'}
+              : 'Chỗ được giữ 15 phút. Thanh toán chuyển khoản VietQR để xác nhận ngay, hoặc đến quầy đóng tiền mặt để Lễ tân xác nhận.'}
           </p>
 
           <button

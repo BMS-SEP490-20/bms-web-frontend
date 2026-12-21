@@ -1,18 +1,29 @@
 /**
  * Appointment checkout. Shows a SePay VietQR and waits for the bank webhook to confirm the appointment.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../../config/api';
+import { ROLES, resolveRoleId, getStoredUser } from '../../../constants/roles';
 import './ProcessPaymentPage.css';
 
 function money(value) {
   return `${new Intl.NumberFormat('vi-VN').format(value || 0)} đ`;
 }
 
-function Invoice({ checkout, paymentMethod, onSwitchMethod, onDone, onBack, onSimulate, simulating }) {
+function buildFallbackVietQrUrl(checkout) {
+  if (!checkout?.accountNumber || !checkout?.bankCode) return '';
+  const bank = encodeURIComponent(String(checkout.bankCode).trim());
+  const acc = encodeURIComponent(String(checkout.accountNumber).trim());
+  const amount = Math.round(Number(checkout.amount) || 0);
+  const des = encodeURIComponent(String(checkout.transferContent || '').trim());
+  const name = encodeURIComponent(String(checkout.accountName || '').trim());
+  return `https://img.vietqr.io/image/${bank}-${acc}-compact2.png?amount=${amount}&addInfo=${des}&accountName=${name}`;
+}
+
+function Invoice({ checkout, paymentMethod, canCollectCash, onSwitchMethod, onDone, onBack, onSimulate, simulating }) {
   const isAdditional = Boolean(checkout.isAdditionalOrder || checkout.orderNumber);
-  const isCash = paymentMethod === 'CASH';
+  const isCash = canCollectCash && paymentMethod === 'CASH';
   return (
     <section className="bms-sepay-card">
       <header className="bms-sepay-head">
@@ -26,7 +37,20 @@ function Invoice({ checkout, paymentMethod, onSwitchMethod, onDone, onBack, onSi
         </span>
       </header>
 
-      {!checkout.paid && !isCash && checkout.qrUrl ? <img src={checkout.qrUrl} alt="Mã QR chuyển khoản" /> : null}
+      {!checkout.paid && !isCash && checkout.qrUrl ? (
+        <img
+          src={checkout.qrUrl}
+          alt="Mã QR chuyển khoản"
+          referrerPolicy="no-referrer"
+          onError={(e) => {
+            const fb = buildFallbackVietQrUrl(checkout);
+            if (fb && e.currentTarget.dataset.fallbackApplied !== '1') {
+              e.currentTarget.dataset.fallbackApplied = '1';
+              e.currentTarget.src = fb;
+            }
+          }}
+        />
+      ) : null}
 
       <h2>{isAdditional ? 'Thông tin chỉ định bổ sung' : 'Lịch khám'}</h2>
       <dl>
@@ -61,20 +85,25 @@ function Invoice({ checkout, paymentMethod, onSwitchMethod, onDone, onBack, onSi
         </div>
       </dl>
 
-      {!checkout.paid && isCash && onSimulate ? (
+      {canCollectCash && !checkout.paid && isCash && onSimulate ? (
         <button type="button" className="bms-sepay-done" disabled={simulating} onClick={onSimulate}>
-          {simulating ? 'Đang xác nhận...' : '💵 Xác nhận đã thu tiền mặt tại quầy'}
+          {simulating ? 'Đang xác nhận...' : 'Xác nhận đã thu tiền mặt tại quầy'}
         </button>
       ) : null}
-      {!checkout.paid && !isCash && checkout.allowSandbox && onSimulate ? (
+      {canCollectCash && !checkout.paid && !isCash && checkout.allowSandbox && onSimulate ? (
         <button type="button" className="bms-sepay-done" disabled={simulating} onClick={onSimulate}>
-          {simulating ? 'Đang xác nhận...' : 'Xác nhận thanh toán Demo (Sandbox)'}
+          {simulating ? 'Đang xác nhận...' : 'Xác nhận đã thu tiền (Nhân viên)'}
         </button>
       ) : null}
-      {!checkout.paid && onSwitchMethod ? (
+      {canCollectCash && !checkout.paid && onSwitchMethod ? (
         <button type="button" className="bms-sepay-back" onClick={onSwitchMethod}>
           {isCash ? 'Chuyển sang thanh toán Chuyển khoản (VietQR)' : 'Chuyển sang thu Tiền mặt tại quầy'}
         </button>
+      ) : null}
+      {!canCollectCash && !checkout.paid ? (
+        <p className="small text-muted text-center mb-2">
+          Chuyển khoản đúng nội dung để hệ thống tự động xác nhận, hoặc đóng tiền mặt trực tiếp tại quầy Lễ tân.
+        </p>
       ) : null}
       {checkout.paid ? (
         <>
@@ -94,9 +123,16 @@ function Invoice({ checkout, paymentMethod, onSwitchMethod, onDone, onBack, onSi
 export default function ProcessPaymentPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const canCollectCash = useMemo(
+    () => [ROLES.RECEPTIONIST, ROLES.MANAGER, ROLES.ADMIN].includes(resolveRoleId(getStoredUser())),
+    []
+  );
   const orderId = searchParams.get('orderId') || '';
   const appointmentId = searchParams.get('appointmentId') || searchParams.get('id') || '';
-  const initialMethod = (searchParams.get('method') || 'TRANSFER').toUpperCase() === 'CASH' ? 'CASH' : 'TRANSFER';
+  const initialMethod =
+    canCollectCash && (searchParams.get('method') || 'TRANSFER').toUpperCase() === 'CASH'
+      ? 'CASH'
+      : 'TRANSFER';
   const [paymentMethod, setPaymentMethod] = useState(initialMethod);
   const isOrderMode = Boolean(orderId);
   const targetId = isOrderMode ? orderId : appointmentId;
@@ -169,7 +205,7 @@ export default function ProcessPaymentPage() {
   }, [targetId, isOrderMode]);
 
   const handleSimulate = async () => {
-    if (!targetId || simulating) return;
+    if (!canCollectCash || !targetId || simulating) return;
     setSimulating(true);
     try {
       const simUrl = isOrderMode
@@ -185,7 +221,7 @@ export default function ProcessPaymentPage() {
         window.dispatchEvent(new CustomEvent('bms:addon-order-paid', { detail: { orderId: targetId } }));
       }
     } catch (err) {
-      setError(err?.response?.data?.message || 'Không thể mô phỏng thanh toán.');
+      setError(err?.response?.data?.message || 'Không thể xác nhận thanh toán.');
     } finally {
       setSimulating(false);
     }
@@ -213,11 +249,12 @@ export default function ProcessPaymentPage() {
       {paidNotice ? <div className="bms-sepay-toast" role="status">Đã nhận thanh toán.</div> : null}
       <Invoice
         checkout={checkout}
-        paymentMethod={paymentMethod}
-        onSwitchMethod={() => setPaymentMethod((m) => (m === 'CASH' ? 'TRANSFER' : 'CASH'))}
+        paymentMethod={canCollectCash ? paymentMethod : 'TRANSFER'}
+        canCollectCash={canCollectCash}
+        onSwitchMethod={canCollectCash ? () => setPaymentMethod((m) => (m === 'CASH' ? 'TRANSFER' : 'CASH')) : null}
         onDone={() => navigate(isOrderMode ? '/patient/tracking' : '/appointments')}
         onBack={() => navigate(-1)}
-        onSimulate={handleSimulate}
+        onSimulate={canCollectCash ? handleSimulate : null}
         simulating={simulating}
       />
     </div>

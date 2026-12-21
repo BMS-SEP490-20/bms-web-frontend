@@ -1,12 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Modal, Button, Spinner } from 'react-bootstrap';
-import { QrCode, CheckCircle2, Copy, Check, Stethoscope, Clock, CreditCard, Sparkles } from 'lucide-react';
+import { QrCode, CheckCircle2, Copy, Check, Stethoscope, Clock, CreditCard } from 'lucide-react';
 import api from '../../../config/api';
 import { getStoredUser } from '../../../constants/roles';
 
 function formatVnd(value) {
   return `${new Intl.NumberFormat('vi-VN').format(Number(value) || 0)} đ`;
+}
+
+function buildFallbackVietQrUrl(checkout) {
+  if (!checkout?.accountNumber || !checkout?.bankCode) return '';
+  const bank = encodeURIComponent(String(checkout.bankCode).trim());
+  const acc = encodeURIComponent(String(checkout.accountNumber).trim());
+  const amount = Math.round(Number(checkout.amount) || 0);
+  const des = encodeURIComponent(String(checkout.transferContent || '').trim());
+  const name = encodeURIComponent(String(checkout.accountName || '').trim());
+  return `https://img.vietqr.io/image/${bank}-${acc}-compact2.png?amount=${amount}&addInfo=${des}&accountName=${name}`;
 }
 
 function isPatientUser(user) {
@@ -23,9 +33,7 @@ export default function PendingAdditionalPaymentModal() {
   const [activeOrder, setActiveOrder] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [paidState, setPaidState] = useState(null);
-  const [simulating, setSimulating] = useState(false);
   const [copiedField, setCopiedField] = useState('');
-  const [actionError, setActionError] = useState('');
   const dismissedRef = useRef(new Set());
   const pollStatusRef = useRef(null);
 
@@ -75,23 +83,78 @@ export default function PendingAdditionalPaymentModal() {
   }, [loadPending]);
 
   useEffect(() => {
-    const handleOpenRequest = (ev) => {
-      const targetId = ev?.detail?.orderId;
-      const found = targetId ? pendingOrders.find((o) => o.orderId === targetId) : pendingOrders[0];
-      if (found) {
-        dismissedRef.current.delete(found.orderId);
-        sessionStorage.removeItem(`bms_addon_dismiss_${found.orderId}`);
-        setPaidState(null);
-        setActionError('');
-        setActiveOrder(found);
-        setShowModal(true);
-      } else {
-        loadPending();
+    const matchesTarget = (order, targetId, targetNumber) => {
+      if (!order) return false;
+      const oid = String(order.orderId || '').trim().toLowerCase();
+      const onum = String(order.orderNumber || '').trim().toLowerCase();
+      const tid = String(targetId || '').trim().toLowerCase();
+      const tnum = String(targetNumber || '').trim().toLowerCase();
+      return Boolean(
+        (tid && (oid === tid || onum === tid)) ||
+        (tnum && (onum === tnum || oid === tnum))
+      );
+    };
+
+    const openOrderModal = (target) => {
+      if (!target) return;
+      dismissedRef.current.delete(target.orderId);
+      sessionStorage.removeItem(`bms_addon_dismiss_${target.orderId}`);
+      setPaidState(null);
+      setActiveOrder(target);
+      setShowModal(true);
+    };
+
+    const handleOpenRequest = async (ev) => {
+      const targetId = ev?.detail?.orderId || '';
+      const targetNumber = ev?.detail?.orderNumber || '';
+      const lookupKey = targetId || targetNumber;
+
+      const existing = lookupKey
+        ? pendingOrders.find((o) => matchesTarget(o, targetId, targetNumber))
+        : pendingOrders[0];
+      if (existing) {
+        openOrderModal(existing);
+        return;
+      }
+
+      try {
+        const res = await api.get('/payments/sepay/pending-orders');
+        const freshList = Array.isArray(res?.data?.data) ? res.data.data : [];
+        setPendingOrders(freshList);
+        const freshMatch = lookupKey
+          ? freshList.find((o) => matchesTarget(o, targetId, targetNumber))
+          : freshList[0];
+        if (freshMatch) {
+          openOrderModal(freshMatch);
+          return;
+        }
+      } catch {
+      }
+
+      if (lookupKey) {
+        try {
+          const res = await api.get(`/payments/sepay/order-checkout/${encodeURIComponent(lookupKey)}`);
+          const ck = res?.data?.data;
+          if (ck && !ck.paid) {
+            openOrderModal({
+              orderId: ck.orderId || lookupKey,
+              orderNumber: ck.orderNumber || targetNumber || lookupKey,
+              appointmentId: ck.appointmentId,
+              appointmentCode: ck.appointmentCode,
+              doctorName: ck.doctorName,
+              amount: ck.amount,
+              items: ck.packageName ? [{ testCode: ck.orderNumber || 'ADDON', testName: ck.packageName, price: ck.amount }] : [],
+              checkout: ck
+            });
+          }
+        } catch {
+        }
       }
     };
+
     window.addEventListener('bms:open-addon-payment', handleOpenRequest);
     return () => window.removeEventListener('bms:open-addon-payment', handleOpenRequest);
-  }, [pendingOrders, loadPending]);
+  }, [pendingOrders]);
 
   useEffect(() => {
     if (pollStatusRef.current) {
@@ -154,27 +217,6 @@ export default function PendingAdditionalPaymentModal() {
     setShowModal(false);
     setActiveOrder(null);
     loadPending();
-  };
-
-  const handleSimulate = async () => {
-    if (!activeOrder?.orderId || simulating) return;
-    setSimulating(true);
-    setActionError('');
-    try {
-      await api.post(`/payments/sepay/order-simulate/${encodeURIComponent(activeOrder.orderId)}`);
-      setPaidState({
-        orderNumber: activeOrder.orderNumber,
-        amount: activeOrder.amount,
-        items: activeOrder.items || [],
-        paidAt: new Date().toLocaleString('vi-VN')
-      });
-      setPendingOrders((prev) => prev.filter((o) => o.orderId !== activeOrder.orderId));
-      window.dispatchEvent(new CustomEvent('bms:addon-order-paid', { detail: { orderId: activeOrder.orderId, orderNumber: activeOrder.orderNumber } }));
-    } catch (err) {
-      setActionError(err?.response?.data?.message || 'Không thể xác nhận thanh toán lúc này.');
-    } finally {
-      setSimulating(false);
-    }
   };
 
   const checkout = activeOrder?.checkout;
@@ -314,6 +356,14 @@ export default function PendingAdditionalPaymentModal() {
                       <img
                         src={checkout.qrUrl}
                         alt="Mã VietQR SePay"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          const fb = buildFallbackVietQrUrl(checkout);
+                          if (fb && e.currentTarget.dataset.fallbackApplied !== '1') {
+                            e.currentTarget.dataset.fallbackApplied = '1';
+                            e.currentTarget.src = fb;
+                          }
+                        }}
                         style={{ width: '100%', maxWidth: '220px', borderRadius: '10px', border: '1px solid #E2E8F0' }}
                       />
                       <div className="mt-2 small fw-semibold" style={{ color: '#0F172A' }}>
@@ -407,9 +457,6 @@ export default function PendingAdditionalPaymentModal() {
                   </div>
                 )}
 
-                {actionError && (
-                  <div className="small text-danger fw-semibold px-1">{actionError}</div>
-                )}
               </div>
             </div>
           )}
@@ -424,18 +471,6 @@ export default function PendingAdditionalPaymentModal() {
               Thanh toán tại quầy (Ẩn tạm)
             </Button>
             <div className="d-flex align-items-center gap-2">
-              {checkout?.allowSandbox && (
-                <Button
-                  variant="success"
-                  size="sm"
-                  className="rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1.5"
-                  disabled={simulating}
-                  onClick={handleSimulate}
-                >
-                  {simulating ? <Spinner animation="border" size="sm" /> : <Sparkles size={13} />}
-                  <span>Xác nhận Demo (Sandbox)</span>
-                </Button>
-              )}
               <span className="small text-muted d-inline-flex align-items-center gap-1.5">
                 <Spinner animation="border" size="sm" variant="primary" />
                 Đang chờ xác nhận thanh toán...

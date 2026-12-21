@@ -6,15 +6,11 @@
  */
 
 import React from 'react';
-import { Container, Row, Col } from 'react-bootstrap';
+import { Container } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import {
-  FaClock,
-  FaCheckCircle,
   FaCalendarAlt,
-  FaSearch,
-  FaAward,
-  FaVial
+  FaSearch
 } from 'react-icons/fa';
 import PortalNavbar from '../components/PortalNavbar';
 import MegaFooter from '../components/MegaFooter';
@@ -68,41 +64,6 @@ const ISO_PHASES = [
   }
 ];
 
-const ISO_METRICS = [
-  {
-    badge: 'CHỨNG NHẬN',
-    value: 'Chuẩn Y Khoa',
-    label: 'Quy trình kiểm soát chất lượng nghiêm ngặt về năng lực và an toàn phòng xét nghiệm.',
-    accent: '#1E60E6',
-    bgAccent: 'rgba(30, 96, 230, 0.08)',
-    icon: FaCheckCircle
-  },
-  {
-    badge: 'ĐỘ CHÍNH XÁC',
-    value: '99.85%',
-    label: 'Kết quả chuẩn xác cao, được các bệnh viện tuyến đầu tin cậy và liên thông sử dụng.',
-    accent: '#10B981',
-    bgAccent: 'rgba(16, 185, 129, 0.08)',
-    icon: FaCheckCircle
-  },
-  {
-    badge: 'AN TOÀN MẪU',
-    value: '< 0.05%',
-    label: 'Hạn chế tối đa nguy cơ vỡ hồng cầu bằng kỹ thuật hút chân không khép kín.',
-    accent: '#0284C7',
-    bgAccent: 'rgba(2, 132, 199, 0.08)',
-    icon: FaVial
-  },
-  {
-    badge: 'CAM KẾT TRẢ KẾT QUẢ',
-    value: 'Đúng Hẹn 100%',
-    label: 'Cam kết trả kết quả đúng thời gian hẹn, thông báo tự động ngay khi Bác sĩ hoàn tất ký số.',
-    accent: '#7C3AED',
-    bgAccent: 'rgba(124, 58, 237, 0.08)',
-    icon: FaClock
-  }
-];
-
 export default function IsoProcessPage() {
   const pageTransitionClass = usePageTransition();
 
@@ -112,7 +73,7 @@ export default function IsoProcessPage() {
 
       <div className={`bms-page-directional-content ${pageTransitionClass}`}>
 
-      <section className="pt-5 pb-3 mb-5" style={{ marginTop: '20px' }}>
+      <section className="pt-5 pb-3 mb-4" style={{ marginTop: '20px' }}>
         <Container style={{ maxWidth: '1400px' }}>
           <div
             style={{
@@ -125,9 +86,8 @@ export default function IsoProcessPage() {
           >
             <div className="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-4">
               <div style={{ flex: 1 }}>
-                <div className="d-flex align-items-center gap-2 mb-3" style={{ fontSize: '12px', color: '#64748B', fontWeight: 700, letterSpacing: '0.04em' }}>
-                  <img src="/assets/lab-icon.png" alt="" style={{ width: '16px', height: '16px', objectFit: 'contain' }} />
-                  <span>QUY TRÌNH XÉT NGHIỆM KHÉP KÍN · HỆ THỐNG BMS LAB CHUẨN Y KHOA</span>
+                <div className="mb-3" style={{ fontSize: '12px', color: '#64748B', fontWeight: 700, letterSpacing: '0.04em' }}>
+                  QUY TRÌNH XÉT NGHIỆM KHÉP KÍN · HỆ THỐNG BMS LAB CHUẨN Y KHOA
                 </div>
                 <h1 className="fw-bold mb-3" style={{ fontSize: '32px', color: '#0F172A', letterSpacing: '-0.03em', lineHeight: '1.2' }}>
                   Quy Trình Xét Nghiệm Chuẩn Y Khoa
@@ -181,81 +141,6 @@ export default function IsoProcessPage() {
               </div>
             </div>
           </div>
-        </Container>
-      </section>
-
-      <section className="py-3 mb-5">
-        <Container style={{ maxWidth: '1400px' }}>
-          <Row className="g-4">
-            {ISO_METRICS.map((item, idx) => {
-              const IconComp = item.icon;
-              return (
-                <Col key={idx} xs={12} sm={6} lg={3}>
-                  <div className="d-flex flex-column h-100">
-
-                    <div className="d-flex align-items-center mb-3 ps-2">
-                      <div
-                        style={{
-                          width: '54px',
-                          height: '54px',
-                          borderRadius: '18px',
-                          backgroundColor: item.bgAccent,
-                          color: item.accent,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '24px'
-                        }}
-                      >
-                        <IconComp />
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        borderRadius: '22px',
-                        border: '1px solid rgba(226, 232, 240, 0.8)',
-                        boxShadow: '0 4px 18px -4px rgba(15, 23, 42, 0.04)',
-                        padding: '30px 30px',
-                        flex: 1,
-                        display: 'flex',
-                        flexDirection: 'column'
-                      }}
-                    >
-                      <div
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 750,
-                          letterSpacing: '0.06em',
-                          color: item.accent,
-                          textTransform: 'uppercase',
-                          marginBottom: '10px'
-                        }}
-                      >
-                        {item.badge}
-                      </div>
-                      <div
-                        className="fw-bold tabular-nums"
-                        style={{
-                          fontSize: '28px',
-                          color: '#0F172A',
-                          letterSpacing: '-0.03em',
-                          lineHeight: '1.2',
-                          marginBottom: '10px'
-                        }}
-                      >
-                        {item.value}
-                      </div>
-                      <div style={{ fontSize: '13px', color: '#64748B', lineHeight: '1.6', marginTop: 'auto' }}>
-                        {item.label}
-                      </div>
-                    </div>
-                  </div>
-                </Col>
-              );
-            })}
-          </Row>
         </Container>
       </section>
 
@@ -336,7 +221,6 @@ export default function IsoProcessPage() {
                           fontWeight: 650
                         }}
                       >
-                        <FaClock className="me-1.5" style={{ color: '#0284C7', fontSize: '12px' }} />
                         Thời gian: {stg.tat}
                       </div>
                     </div>
@@ -357,11 +241,9 @@ export default function IsoProcessPage() {
                             padding: '7px 16px',
                             borderRadius: '9999px',
                             display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '8px'
+                            alignItems: 'center'
                           }}
                         >
-                          <FaCheckCircle style={{ color: '#10B981', fontSize: '12px' }} />
                           {spec}
                         </span>
                       ))}
@@ -395,8 +277,7 @@ export default function IsoProcessPage() {
               boxShadow: 'none'
             }}
           >
-            <div className="d-flex align-items-center gap-2 mb-2">
-              <FaAward style={{ color: '#1E60E6', fontSize: '16px' }} />
+            <div className="mb-2">
               <h6 className="fw-bold mb-0" style={{ color: '#0F172A', fontSize: '13.5px' }}>
                 Hành Lang Pháp Lý &amp; Kiểm Định Định Kỳ
               </h6>

@@ -559,8 +559,15 @@ export default function PatientPaymentHistoryPage() {
                             type="button"
                             className="btn btn-primary btn-sm rounded-pill py-1 px-3 fw-semibold"
                             onClick={() => {
-                              if (item.orderId) {
-                                navigate(`/payments/checkout?orderId=${encodeURIComponent(item.orderId)}&invoiceId=${encodeURIComponent(item.id)}`);
+                              if (item.isAdditional || item.orderId || item.orderNumber) {
+                                window.dispatchEvent(
+                                  new CustomEvent('bms:open-addon-payment', {
+                                    detail: {
+                                      orderId: item.orderId || '',
+                                      orderNumber: item.orderNumber || ''
+                                    }
+                                  })
+                                );
                               } else {
                                 navigate(`/payments/checkout?invoiceId=${item.id}&appointmentId=${item.appointmentCode}&amount=${item.amount}`);
                               }

@@ -867,7 +867,14 @@ export default function AppointmentListPage() {
                                   style={{ fontSize: '12px', color: '#78350F' }}
                                   onClick={() => {
                                     setShowDetailModal(false);
-                                    navigate(`/payments/checkout?orderId=${encodeURIComponent(ao.orderId || ao.orderNumber)}`);
+                                    window.dispatchEvent(
+                                      new CustomEvent('bms:open-addon-payment', {
+                                        detail: {
+                                          orderId: ao.orderId || '',
+                                          orderNumber: ao.orderNumber || ''
+                                        }
+                                      })
+                                    );
                                   }}
                                 >
                                   <QrCode size={13} className="me-1" /> Quét QR thanh toán

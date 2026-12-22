@@ -1605,7 +1605,7 @@ export function EnterTestResultsPage() {
                                 }}
                                 onChange={(e) => setValue(idx, e.target.value)}
                                 readOnly={viewOnlyMode || !allowEnter}
-                                placeholder={rule.allowZero ? `≥ 0 (${rule.min}–${rule.max})` : `> 0 (${rule.min}–${rule.max})`}
+                                placeholder=""
                               />
                             )}
                             {rowError && (

@@ -5,7 +5,7 @@
  */
 
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Barcode as LucideBarcode, CheckCircle2, AlertTriangle, TestTube2, X as LucideX, Search, ArrowLeftRight, Clock, MapPin, User, Loader2, ShieldCheck, RefreshCw, Lock, Eye, FlaskConical, Package } from 'lucide-react';
 import TablePagination, { usePagination } from '../../../components/ui/TablePagination';
 import { Modal } from 'react-bootstrap';
@@ -17,6 +17,8 @@ import { canAliquotTube, canCreateAliquot, canReceiveSample, canStartTesting, no
 import { formatTubeColorVi, formatSampleTypeVi, matchSuppliesFromInventory } from '../../../shared/workflow/labConsumables';
 import { getInventory, consumeInventory } from '../../inventory/api/inventoryApi';
 import Code128Barcode from '../../../shared/components/Code128Barcode';
+import { useBarcodeScanner, playScanSound } from '../../../shared/hooks/useBarcodeScanner';
+import ScanIdentityBanner from '../../../shared/components/ScanIdentityBanner';
 
 const REJECTION_CODES = [
   { code: 'REJ-01', label: 'Tán huyết (Hemolysis) — Khóa phân tích & Lấy lại mẫu', isHemolysis: true },
@@ -79,6 +81,7 @@ function formatStaffOption(s) {
 
 export function CheckInSamplePage({ labRoomId = '', technicianName: initialTechName = '' } = {}) {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const initialQueryCode = (searchParams.get('code') || searchParams.get('sampleId') || '').trim();
   const currentUser = useMemo(() => {
     try { return getStoredUser(); } catch { return null; }
@@ -124,6 +127,7 @@ export function CheckInSamplePage({ labRoomId = '', technicianName: initialTechN
   const [detailSample, setDetailSample] = useState(null);
   const [detailOrderInfo, setDetailOrderInfo] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [lastScanResult, setLastScanResult] = useState(null);
 
   const [inventoryItems, setInventoryItems] = useState([]);
   const [inventoryLoading, setInventoryLoading] = useState(false);
@@ -437,8 +441,9 @@ export function CheckInSamplePage({ labRoomId = '', technicianName: initialTechN
     return () => { cancelled = true; };
   }, []);
 
-  const onLookup = async () => {
-    const trimmed = listFilter.trim() || code.trim();
+  const onLookup = useCallback(async (overrideCode) => {
+    const raw = typeof overrideCode === 'string' ? overrideCode : (listFilter.trim() || code.trim());
+    const trimmed = raw.trim();
     if (!trimmed) {
       setError('Vui lòng quét mã vạch hoặc nhập mã ống mẫu để tra cứu.');
       return;
@@ -450,23 +455,98 @@ export function CheckInSamplePage({ labRoomId = '', technicianName: initialTechN
     try {
       const s = await sampleApi.lookup(trimmed);
       const st = normalizeSampleStatus(s?.status);
+      const bc = s?.barcode || trimmed;
+
       if (st === 'PendingCollection') {
-        setError(`Mẫu ${s.barcode || trimmed} đang ở trạng thái Chờ lấy mẫu. Vui lòng thực hiện Bước 2 (Lấy Mẫu) trước.`);
+        playScanSound('error');
+        setLastScanResult({
+          tone: 'danger',
+          status: st,
+          sample: s,
+          headline: 'Ống mẫu CHƯA lấy máu ở Bước 2',
+          detail: 'Vui lòng hoàn tất Bước 2 (Hàng Đợi & Lấy Mẫu) trước khi tiếp nhận vào Phòng Lab.',
+        });
       } else if (canReceiveSample(st)) {
+        playScanSound('success');
+        setLastScanResult({
+          tone: 'success',
+          status: st,
+          sample: s,
+          headline: 'Khớp ống mẫu — Chờ tiếp nhận Lab (Chưa xử lý)',
+          detail: 'Đã tự động mở form kiểm chuẩn 4 tiêu chí ISO 15189 để KTV đối chiếu và xác nhận.',
+        });
         openCheckInModal(s);
       } else if (canStartTesting(st)) {
+        playScanSound('success');
         setActiveTab('RECEIVED');
-        setListFilter(s.barcode || trimmed);
-        setSuccess(`Ống mẫu ${s.barcode || trimmed} đã tiếp nhận Lab — bấm Bắt đầu XN bên dưới để chuyển sang Bước 4 (Nhập kết quả).`);
+        setListFilter(bc);
+        setLastScanResult({
+          tone: 'info',
+          status: st,
+          sample: s,
+          headline: 'Ống mẫu ĐÃ tiếp nhận Lab — Sẵn sàng chạy máy',
+          detail: 'Mẫu đã qua kiểm chuẩn tiếp nhận. Bấm "Bắt đầu XN ngay" để chuyển sang Bước 4 (Nhập KQ).',
+        });
+      } else if (st === 'Testing') {
+        playScanSound('warn');
+        setLastScanResult({
+          tone: 'warn',
+          status: st,
+          sample: s,
+          headline: 'Ống mẫu ĐANG xét nghiệm trên máy',
+          detail: 'Mẫu đã được tiếp nhận và đưa vào phân tích. Có thể chuyển thẳng sang Bước 4 để nhập kết quả.',
+        });
+      } else if (st === 'Completed') {
+        playScanSound('warn');
+        setLastScanResult({
+          tone: 'warn',
+          status: st,
+          sample: s,
+          headline: 'Ống mẫu ĐÃ hoàn tất phân tích (Chặn xử lý trùng)',
+          detail: 'Mẫu này đã hoàn thành toàn bộ quy trình Lab theo ISO 15189 — không thể tiếp nhận lại.',
+        });
+      } else if (st === 'Rejected') {
+        playScanSound('error');
+        setLastScanResult({
+          tone: 'danger',
+          status: st,
+          sample: s,
+          headline: 'Ống mẫu ĐÃ bị từ chối (Yêu cầu lấy lại)',
+          detail: s?.rejectionReason ? `Lý do từ chối: ${s.rejectionReason}` : 'Mẫu không đạt chuẩn tiền phân tích.',
+        });
       } else {
-        setError(`Ống mẫu ${s?.barcode || trimmed} hiện đang ở trạng thái "${formatSampleStatusVi(s?.status).label}".`);
+        playScanSound('warn');
+        setLastScanResult({
+          tone: 'warn',
+          status: st,
+          sample: s,
+          headline: `Trạng thái hiện tại: ${formatSampleStatusVi(s?.status).label}`,
+          detail: `Ống mẫu ${bc} không nằm trong hàng chờ tiếp nhận.`,
+        });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thể tìm thấy mẫu bệnh phẩm.');
+      playScanSound('error');
+      const msg = e instanceof Error ? e.message : 'Không thể tìm thấy mẫu bệnh phẩm.';
+      setLastScanResult({
+        tone: 'danger',
+        status: 'NOT_FOUND',
+        sample: null,
+        headline: `Không tìm thấy mã "${trimmed}" trong hệ thống`,
+        detail: msg,
+      });
     } finally {
       setLookupLoading(false);
     }
-  };
+  }, [listFilter, code]);
+
+  useBarcodeScanner({
+    enabled: !showCheckInModal && !detailSample,
+    onScan: (scanned) => {
+      setListFilter(scanned);
+      setCode(scanned);
+      void onLookup(scanned);
+    },
+  });
 
   const isHemolysisSelected = useMemo(() => {
     const selected = REJECTION_CODES.find(r => r.code === rejectCode);
@@ -622,7 +702,14 @@ export function CheckInSamplePage({ labRoomId = '', technicianName: initialTechN
             <strong>{displayRoomName}</strong> · KTV phụ trách: <strong>{displayTechName}</strong> · <span className="font-monospace">{receiveTime}</span>
           </p>
         </div>
-        <div className="bms-page-actions">
+        <div className="bms-page-actions d-flex align-items-center gap-2">
+          <span
+            className="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-2.5 py-1.5 d-inline-flex align-items-center gap-1.5 fw-medium"
+            title="Cắm máy quét USB-HID và bóp cò trực tiếp trên trang — không cần bấm vào ô tìm kiếm"
+          >
+            <LucideBarcode size={13} />
+            <span>Máy quét USB sẵn sàng</span>
+          </span>
           <button
             type="button"
             className="btn btn-outline-secondary btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1.5 text-nowrap"
@@ -634,6 +721,49 @@ export function CheckInSamplePage({ labRoomId = '', technicianName: initialTechN
           </button>
         </div>
       </div>
+
+      {lastScanResult && (
+        <ScanIdentityBanner
+          scanResult={lastScanResult}
+          statusBadge={lastScanResult.sample ? formatSampleStatusVi(lastScanResult.sample.status) : null}
+          tubeLabel={lastScanResult.sample ? `${formatTubeColorVi(lastScanResult.sample.tubeColor)} · ${formatSampleTypeVi(lastScanResult.sample.sampleType)}` : ''}
+          actionLabel={
+            lastScanResult.sample && canReceiveSample(lastScanResult.status)
+              ? 'Mở tiếp nhận'
+              : lastScanResult.sample && canStartTesting(lastScanResult.status)
+                ? 'Bắt đầu XN ngay'
+                : lastScanResult.sample && lastScanResult.status === 'Testing'
+                  ? 'Sang Bước 4 (Nhập KQ)'
+                  : ''
+          }
+          actionVariant={
+            lastScanResult.status === 'Testing' ? 'warning' : 'primary'
+          }
+          actionBusy={Boolean(lastScanResult.sample && actionBusyId === `testing:${lastScanResult.sample.id}`)}
+          onAction={() => {
+            const s = lastScanResult.sample;
+            if (!s) return;
+            if (canReceiveSample(lastScanResult.status)) {
+              openCheckInModal(s);
+            } else if (canStartTesting(lastScanResult.status)) {
+              void handleStartTesting(s).then(() => {
+                setLastScanResult((prev) => prev ? {
+                  ...prev,
+                  tone: 'warn',
+                  status: 'Testing',
+                  sample: { ...s, status: 'Testing' },
+                  headline: 'Đã chuyển sang Đang xét nghiệm (Testing)',
+                  detail: 'Bấm "Sang Bước 4 (Nhập KQ)" để nhập chỉ số phân tích cho ống mẫu này.',
+                } : null);
+              });
+            } else if (lastScanResult.status === 'Testing') {
+              navigate(`/laboratory/enter-test-results?sampleId=${encodeURIComponent(s.barcode || s.id)}`);
+            }
+          }}
+          onViewDetail={openSampleDetail}
+          onClose={() => setLastScanResult(null)}
+        />
+      )}
 
       {error && (
         <div className="alert alert-danger border-0 shadow-sm d-flex align-items-center justify-content-between py-2.5 px-3 mb-3 rounded-3 small">
@@ -695,9 +825,11 @@ export function CheckInSamplePage({ labRoomId = '', technicianName: initialTechN
             value={listFilter}
             onChange={(e) => setListFilter(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && listFilter.trim()) {
+              const currentVal = (e.currentTarget.value || '').trim();
+              if (e.key === 'Enter' && currentVal) {
                 e.preventDefault();
-                void onLookup();
+                setListFilter(currentVal);
+                void onLookup(currentVal);
               }
             }}
           />

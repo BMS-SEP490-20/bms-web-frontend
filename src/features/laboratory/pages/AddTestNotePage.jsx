@@ -5,7 +5,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Save, ArrowLeft, AlertTriangle, CheckCircle2, Info, TestTube2, Tag, Bold, Italic, Underline, List, Clock, Search, Stethoscope, Loader2 } from 'lucide-react';
 import {
   fetchSpecimenContext,
@@ -16,8 +16,9 @@ import {
 
 export default function AddTestNotePage() {
   const navigate = useNavigate();
+  const { specimenId: routeSpecimenId } = useParams();
   const [searchParams] = useSearchParams();
-  const initialSpecimenId = searchParams.get("specimenId") || searchParams.get("sampleId") || "";
+  const initialSpecimenId = routeSpecimenId || searchParams.get("specimenId") || searchParams.get("sampleId") || "";
 
   const currentUser = useMemo(() => {
     try {

@@ -69,7 +69,7 @@ export async function getQueueStatus(roomId, doctorId, signal) {
   if (roomId) query.set('roomId', roomId);
   if (doctorId) query.set('doctorId', doctorId);
 
-  const res = await fetch(`${BASE_URL}/reception/queue?${query.toString()}`, {
+  const res = await fetch(`${BASE_URL}/reception/queue-status?${query.toString()}`, {
     headers: authHeaders(),
     signal,
   });

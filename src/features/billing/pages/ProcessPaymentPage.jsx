@@ -2,7 +2,7 @@
  * Appointment checkout. Shows a SePay VietQR and waits for the bank webhook to confirm the appointment.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import api from '../../../config/api';
 import { ROLES, resolveRoleId, getStoredUser } from '../../../constants/roles';
 import './ProcessPaymentPage.css';
@@ -122,13 +122,14 @@ function Invoice({ checkout, paymentMethod, canCollectCash, onSwitchMethod, onDo
 
 export default function ProcessPaymentPage() {
   const navigate = useNavigate();
+  const { invoiceId: routeInvoiceId } = useParams();
   const [searchParams] = useSearchParams();
   const canCollectCash = useMemo(
     () => [ROLES.RECEPTIONIST, ROLES.MANAGER, ROLES.ADMIN].includes(resolveRoleId(getStoredUser())),
     []
   );
   const orderId = searchParams.get('orderId') || '';
-  const appointmentId = searchParams.get('appointmentId') || searchParams.get('id') || '';
+  const appointmentId = searchParams.get('appointmentId') || searchParams.get('id') || routeInvoiceId || '';
   const initialMethod =
     canCollectCash && (searchParams.get('method') || 'TRANSFER').toUpperCase() === 'CASH'
       ? 'CASH'

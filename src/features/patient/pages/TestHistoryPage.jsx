@@ -328,13 +328,15 @@ function HistoryDetail({ id, onClose }) {
                 )}
 
                 <div className="d-flex gap-2 flex-wrap mb-3">
-                  <Link
-                    to={`/patient/results/export/${encodeURIComponent(data.summary.id || data.summary.sampleId)}`}
-                    className="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold"
-                    style={{ backgroundColor: '#1E60E6', borderRadius: '8px' }}
-                  >
-                    <Download  size="1em"/> Tải Phiếu Kết Quả (PDF)
-                  </Link>
+                  {[ROLES.PATIENT, ROLES.DOCTOR].includes(resolveRoleId(getStoredUser())) && (
+                    <Link
+                      to={`/patient/results/export/${encodeURIComponent(data.summary.id || data.summary.sampleId)}`}
+                      className="btn btn-primary btn-sm d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold"
+                      style={{ backgroundColor: '#1E60E6', borderRadius: '8px' }}
+                    >
+                      <Download  size="1em"/> Tải Phiếu Kết Quả (PDF)
+                    </Link>
+                  )}
                   <a
                     href="tel:19006868"
                     className="btn btn-outline-success btn-sm d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold"

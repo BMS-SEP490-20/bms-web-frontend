@@ -105,6 +105,7 @@ export default function AppointmentListPage() {
   const isReceptionist = useMemo(() => hasRole(user, ROLES.RECEPTIONIST), [user]);
   const canBookAppointment = isPatient;
   const showCheckInColumn = isReceptionist || isPatient;
+  const canPay = isPatient || isReceptionist;
   const checkInButtonLabel = isReceptionist ? 'Mã Check-in' : 'Xem mã QR';
 
   const [appointments, setAppointments] = useState([]);
@@ -621,7 +622,7 @@ export default function AppointmentListPage() {
                       )}
                       <td className="text-center">
                         <div className="d-inline-flex align-items-center justify-content-center gap-1.5 flex-wrap">
-                          {isPending(apt.status) && (
+                          {canPay && isPending(apt.status) && (
                             <Button
                               variant="primary"
                               size="sm"
@@ -887,7 +888,11 @@ export default function AppointmentListPage() {
                                   style={{ fontSize: '12px' }}
                                   onClick={() => {
                                     setShowDetailModal(false);
-                                    navigate('/track-progress');
+                                    navigate(
+                                      ao.orderNumber
+                                        ? `/patient/tracking/${encodeURIComponent(ao.orderNumber)}`
+                                        : '/patient/tracking'
+                                    );
                                   }}
                                 >
                                   Theo dõi tiến trình
@@ -965,7 +970,7 @@ export default function AppointmentListPage() {
                   })()}
 
                   <div>
-                    {getRemainingSeconds(selectedAppointment.createdAt, now) > 0 ? (
+                    {canPay && getRemainingSeconds(selectedAppointment.createdAt, now) > 0 ? (
                       <Button
                         variant="success"
                         size="lg"

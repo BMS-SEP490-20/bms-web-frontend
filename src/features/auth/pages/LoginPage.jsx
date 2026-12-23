@@ -23,7 +23,10 @@ import {
   Stethoscope,
   FlaskConical,
   IdCard,
-  Briefcase
+  Briefcase,
+  Search,
+  RefreshCw,
+  ChevronRight
 } from "lucide-react";
 import api from "../../../config/api";
 import { ROLES, resolveRoleId, getHomePathForRole, isPathAllowedForRole } from "../../../constants/roles";
@@ -84,8 +87,16 @@ const QUICK_LOGIN_ROLES = IS_DEV_OR_DEMO ? [
   { id: "doctor", roleName: "Doctor", title: "Bác Sĩ", username: "dr_nguyenminh", password: "Admin@123", icon: Stethoscope },
   { id: "lab", roleName: "Lab", title: "KTV Lab", username: "tech_quochung", password: "Admin@123", icon: FlaskConical },
   { id: "receptionist", roleName: "Receptionist", title: "Lễ Tân", username: "recep_lananh", password: "Admin@123", icon: IdCard },
-  { id: "patient", roleName: "Patient", title: "Bệnh Nhân", username: "patient_tranvanan", password: "Admin@123", icon: User },
+  { id: "patient", roleName: "Patient", title: "Bệnh Nhân", username: "patient_tranvanan", password: "Admin@123", icon: User, openPicker: true },
 ] : [];
+
+const FALLBACK_DEMO_PATIENTS = [
+  { id: "seed-tranvanan", username: "patient_tranvanan", fullName: "Trần Văn An", email: "an.tran@gmail.com", patientCode: "" },
+  { id: "seed-johnson", username: "patient.johnson", fullName: "Nguyễn Văn Johnson", email: "patient.johnson@gmail.com", patientCode: "BN-2026-08192" },
+  { id: "seed-vogiahuyofficial", username: "vogiahuyofficial", fullName: "Võ Huy", email: "vogiahuyofficial@gmail.com", patientCode: "" },
+  { id: "seed-vogiahuy15", username: "vogiahuy15", fullName: "Huy Võ", email: "vogiahuy15@gmail.com", patientCode: "" },
+  { id: "seed-huyvg_it", username: "huyvg_it", fullName: "Võ Huy", email: "huyvg.it@gmail.com", patientCode: "" }
+];
 
 export default function LoginPage({
   onBack,
@@ -108,7 +119,94 @@ export default function LoginPage({
 
   const [secretClicks, setSecretClicks] = useState(0);
   const [showTestModal, setShowTestModal] = useState(false);
+  const [showPatientPicker, setShowPatientPicker] = useState(false);
+  const [demoPatients, setDemoPatients] = useState(FALLBACK_DEMO_PATIENTS);
+  const [patientPickerLoading, setPatientPickerLoading] = useState(false);
+  const [patientSearch, setPatientSearch] = useState("");
+  const [selectedPatientUsername, setSelectedPatientUsername] = useState(null);
   const secretClickTimer = useRef(null);
+  const passwordInputRef = useRef(null);
+
+  const loadDemoPatients = async () => {
+    setPatientPickerLoading(true);
+    try {
+      const res = await api.get("/auth/demo-patients");
+      const list = res.data?.data || res.data;
+      if (Array.isArray(list) && list.length > 0) {
+        setDemoPatients(list);
+      } else {
+        setDemoPatients(FALLBACK_DEMO_PATIENTS);
+      }
+    } catch {
+      setDemoPatients(FALLBACK_DEMO_PATIENTS);
+    } finally {
+      setPatientPickerLoading(false);
+    }
+  };
+
+  const openPatientPicker = () => {
+    setShowTestModal(false);
+    setPatientSearch("");
+    setShowPatientPicker(true);
+    loadDemoPatients();
+  };
+
+  const handleSelectDemoPatient = async (patient) => {
+    const loginId = (patient?.username || patient?.email || "").trim();
+    if (!loginId) return;
+    setSelectedPatientUsername(loginId);
+    setError("");
+    setSuccessNotice("");
+    setLoading(true);
+    setIdentifier(loginId);
+    setPassword("Admin@123");
+
+    try {
+      const response = await api.post("/auth/login", {
+        usernameOrEmail: loginId,
+        password: "Admin@123"
+      });
+      const data = response.data?.data || response.data;
+      const token = data?.accessToken || data?.token;
+      const rawUser = data?.user;
+      if (!token || !rawUser) {
+        throw new Error("Không nhận được mã xác thực hợp lệ từ máy chủ BMS.");
+      }
+      const user = normalizeAuthenticatedUser(rawUser);
+      localStorage.removeItem("bms_failed_login_attempts");
+      localStorage.removeItem("bms_login_lockout_until");
+      setFailedAttempts(0);
+      setLockoutTime(0);
+      setShowPatientPicker(false);
+      persistAuthSession(token, user, data?.refreshToken, rememberMe);
+      routeUserByRole(user);
+    } catch (apiErr) {
+      setShowPatientPicker(false);
+      if (apiErr.response?.status === 401) {
+        setPassword("");
+        setSuccessNotice(`Đã chọn ${patient.fullName || loginId} (${loginId}). Tài khoản này dùng mật khẩu riêng — vui lòng nhập mật khẩu để đăng nhập.`);
+        setTimeout(() => passwordInputRef.current?.focus(), 60);
+        return;
+      }
+      setError(
+        apiErr.response?.data?.message ||
+        apiErr.response?.data?.title ||
+        apiErr.message ||
+        "Đăng nhập nhanh thất bại. Vui lòng thử lại."
+      );
+    } finally {
+      setLoading(false);
+      setSelectedPatientUsername(null);
+    }
+  };
+
+  const filteredDemoPatients = demoPatients.filter((p) => {
+    const q = patientSearch.trim().toLowerCase();
+    if (!q) return true;
+    return [p.fullName, p.username, p.email, p.patientCode]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q));
+  });
 
   const handleSecretClick = () => {
     if (secretClickTimer.current) clearTimeout(secretClickTimer.current);
@@ -577,6 +675,7 @@ export default function LoginPage({
                 }}
               />
               <input
+                ref={passwordInputRef}
                 id="login-password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
@@ -679,9 +778,9 @@ export default function LoginPage({
                   <button
                     key={r.id}
                     type="button"
-                    onClick={() => handleQuickDemoFill(r.roleName, r.username, r.password, r.id)}
+                    onClick={() => (r.openPicker ? openPatientPicker() : handleQuickDemoFill(r.roleName, r.username, r.password, r.id))}
                     disabled={loading || isLocked}
-                    title={`Đăng nhập ${r.title} (${r.username})`}
+                    title={r.openPicker ? "Chọn tài khoản Bệnh nhân để đăng nhập" : `Đăng nhập ${r.title} (${r.username})`}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -824,6 +923,10 @@ export default function LoginPage({
                     e.currentTarget.style.borderColor = '#E2E8F0';
                   }}
                   onClick={() => {
+                    if (role.id === 'patient') {
+                      openPatientPicker();
+                      return;
+                    }
                     setShowTestModal(false);
                     handleQuickDemoFill(role.name, role.username, role.password);
                   }}
@@ -855,6 +958,161 @@ export default function LoginPage({
                 </button>
               ))}
             </div>
+          </Modal.Body>
+        </Modal>
+      )}
+
+      {IS_DEV_OR_DEMO && (
+        <Modal
+          show={showPatientPicker}
+          onHide={() => !loading && setShowPatientPicker(false)}
+          centered
+          size="md"
+        >
+          <Modal.Header closeButton style={{ borderBottom: '1px solid #F1F5F9', padding: '14px 20px' }}>
+            <Modal.Title style={{ fontSize: '15.5px', fontWeight: 700, color: '#0F172A' }}>
+              Chọn tài khoản Bệnh nhân (Demo / Test)
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body style={{ padding: '14px 20px 18px' }}>
+            <div className="d-flex align-items-center gap-2 mb-3">
+              <div className="position-relative flex-grow-1">
+                <Search
+                  size={14}
+                  style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', pointerEvents: 'none' }}
+                />
+                <input
+                  type="text"
+                  value={patientSearch}
+                  onChange={(e) => setPatientSearch(e.target.value)}
+                  placeholder="Tìm theo họ tên, username hoặc email..."
+                  style={{
+                    width: '100%',
+                    height: '38px',
+                    paddingLeft: '34px',
+                    paddingRight: '12px',
+                    borderRadius: '10px',
+                    border: '1px solid #E2E8F0',
+                    backgroundColor: '#F8FAFC',
+                    fontSize: '13px',
+                    color: '#0F172A',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={loadDemoPatients}
+                disabled={patientPickerLoading || loading}
+                title="Làm mới danh sách bệnh nhân"
+                style={{
+                  height: '38px',
+                  width: '38px',
+                  borderRadius: '10px',
+                  border: '1px solid #E2E8F0',
+                  backgroundColor: '#FFFFFF',
+                  color: '#475569',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                <RefreshCw size={14} className={patientPickerLoading ? 'fa-spin' : ''} />
+              </button>
+            </div>
+
+            {patientPickerLoading ? (
+              <div className="text-center py-4 text-muted small">
+                <Spinner animation="border" size="sm" className="me-2" />
+                Đang tải danh sách bệnh nhân...
+              </div>
+            ) : filteredDemoPatients.length === 0 ? (
+              <div className="text-center py-4 text-muted small">
+                Không tìm thấy tài khoản bệnh nhân phù hợp.
+              </div>
+            ) : (
+              <div className="d-flex flex-column gap-2" style={{ maxHeight: '360px', overflowY: 'auto', paddingRight: '2px' }}>
+                {filteredDemoPatients.map((p) => {
+                  const loginId = p.username || p.email;
+                  const isBusy = selectedPatientUsername === loginId;
+                  const initial = (p.fullName || loginId || 'B').trim().charAt(0).toUpperCase();
+                  return (
+                    <button
+                      key={p.id || loginId}
+                      type="button"
+                      disabled={loading || isLocked}
+                      onClick={() => handleSelectDemoPatient(p)}
+                      className="btn text-start d-flex align-items-center justify-content-between px-3 py-2"
+                      style={{
+                        border: '1px solid #E2E8F0',
+                        borderRadius: '10px',
+                        backgroundColor: '#FFFFFF',
+                        transition: 'border-color 0.15s ease, background-color 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = '#F8FAFC';
+                        e.currentTarget.style.borderColor = '#93C5FD';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = '#FFFFFF';
+                        e.currentTarget.style.borderColor = '#E2E8F0';
+                      }}
+                    >
+                      <div className="d-flex align-items-center gap-2.5 min-w-0">
+                        <div
+                          style={{
+                            width: '34px',
+                            height: '34px',
+                            borderRadius: '9999px',
+                            backgroundColor: '#EFF6FF',
+                            color: '#1D4ED8',
+                            fontWeight: 700,
+                            fontSize: '13px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0
+                          }}
+                        >
+                          {initial}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="fw-semibold text-dark text-truncate" style={{ fontSize: '13.5px' }}>
+                            {p.fullName || loginId}
+                            {p.patientCode ? (
+                              <span className="ms-2" style={{ fontSize: '11px', fontWeight: 600, color: '#1D4ED8', backgroundColor: '#EFF6FF', padding: '1px 6px', borderRadius: '6px' }}>
+                                {p.patientCode}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="text-muted text-truncate" style={{ fontSize: '12px' }}>
+                            <span style={{ fontFamily: 'monospace', color: '#475569' }}>{p.username}</span>
+                            {p.email && p.email !== p.username ? (
+                              <>
+                                <span className="mx-1.5" style={{ color: '#CBD5E1' }}>•</span>
+                                <span>{p.email}</span>
+                              </>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="d-flex align-items-center gap-1 ms-2 flex-shrink-0" style={{ color: '#1E60E6', fontSize: '12px', fontWeight: 600 }}>
+                        {isBusy ? (
+                          <Spinner animation="border" size="sm" style={{ width: '13px', height: '13px' }} />
+                        ) : (
+                          <>
+                            <span>Chọn</span>
+                            <ChevronRight size={14} />
+                          </>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </Modal.Body>
         </Modal>
       )}

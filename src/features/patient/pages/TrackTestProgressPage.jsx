@@ -63,7 +63,10 @@ export default function TrackTestProgressPage() {
     const navigate = useNavigate();
     const location = useLocation();
     const storedUser = getStoredUser();
-    const isPatient = Boolean(storedUser && resolveRoleId(storedUser) === ROLES.PATIENT);
+    const roleId = storedUser ? resolveRoleId(storedUser) : null;
+    const isPatient = Boolean(storedUser && roleId === ROLES.PATIENT);
+    const canExportPdf = Boolean(roleId && [ROLES.PATIENT, ROLES.DOCTOR].includes(roleId));
+    const canViewHistory = Boolean(roleId && [ROLES.PATIENT, ROLES.DOCTOR, ROLES.LAB, ROLES.MANAGER].includes(roleId));
 
     const isEmbedded = location.pathname.startsWith("/patient/");
 
@@ -590,7 +593,7 @@ export default function TrackTestProgressPage() {
                                                             >
                                                                 Xem tiến trình <ArrowRight size={12} />
                                                             </button>
-                                                            {item.isCompleted && (
+                                                            {item.isCompleted && canExportPdf && (
                                                                 <Link
                                                                     to={`/patient/results/export/${encodeURIComponent(trackingExportCode(item))}`}
                                                                     className="btn btn-sm btn-outline-success rounded-pill d-inline-flex align-items-center gap-1"
@@ -894,22 +897,26 @@ export default function TrackTestProgressPage() {
                                         )}
 
                                         <div className="d-grid gap-2 mt-4 pt-3 border-top">
-                                            {trackingData.isCompleted && (
+                                            {trackingData.isCompleted && (canViewHistory || canExportPdf) && (
                                                 <>
-                                                    <Link
-                                                        to="/patient/test-history"
-                                                        className="btn btn-primary rounded-pill d-flex align-items-center justify-content-center gap-2 py-2 fw-semibold"
-                                                        onClick={closeTrackingDetail}
-                                                    >
-                                                        <FileHeart size="1em" /> Xem Chi Tiết Kết Quả Xét Nghiệm
-                                                    </Link>
-                                                    <Link
-                                                        to={`/patient/results/export/${encodeURIComponent(trackingExportCode(trackingData))}`}
-                                                        className="btn btn-success rounded-pill d-flex align-items-center justify-content-center gap-2 py-2 fw-semibold"
-                                                        onClick={closeTrackingDetail}
-                                                    >
-                                                        <FileHeart size="1em" /> Xem &amp; Tải Phiếu Kết Quả (PDF)
-                                                    </Link>
+                                                    {canViewHistory && (
+                                                        <Link
+                                                            to="/patient/test-history"
+                                                            className="btn btn-primary rounded-pill d-flex align-items-center justify-content-center gap-2 py-2 fw-semibold"
+                                                            onClick={closeTrackingDetail}
+                                                        >
+                                                            <FileHeart size="1em" /> Xem Chi Tiết Kết Quả Xét Nghiệm
+                                                        </Link>
+                                                    )}
+                                                    {canExportPdf && (
+                                                        <Link
+                                                            to={`/patient/results/export/${encodeURIComponent(trackingExportCode(trackingData))}`}
+                                                            className="btn btn-success rounded-pill d-flex align-items-center justify-content-center gap-2 py-2 fw-semibold"
+                                                            onClick={closeTrackingDetail}
+                                                        >
+                                                            <FileHeart size="1em" /> Xem &amp; Tải Phiếu Kết Quả (PDF)
+                                                        </Link>
+                                                    )}
                                                 </>
                                             )}
                                             <button

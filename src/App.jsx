@@ -260,6 +260,9 @@ export default function App() {
                   <Route path="/doctor/assessments/:id/edit" element={<AddMedicalAssessmentPage />} />
                   <Route path="/medical-assessments/:id/edit" element={<AddMedicalAssessmentPage />} />
                   <Route path="/doctor/orders/create" element={<CreateTestOrderPage />} />
+                </Route>
+
+                <Route element={<ProtectedRoute allowedRoles={[DOCTOR, MANAGER]} />}>
                   <Route path="/laboratory/notifications" element={<NotifyTestResultsPage />} />
                 </Route>
 
@@ -309,10 +312,13 @@ export default function App() {
                   <Route path="/laboratory/samples/:id/rerun" element={<SampleRerunPage />} />
                   <Route path="/laboratory/test-notes" element={<AddTestNotePage />} />
                   <Route path="/laboratory/specimens/:specimenId/notes" element={<AddTestNotePage />} />
-                  <Route path="/laboratory/sample-timeline" element={<SampleTimelinePage />} />
                   <Route path="/laboratory/specimens/history" element={<SpecimenHistoryPage />} />
                   <Route path="/laboratory/trace" element={<TraceSampleOriginPage />} />
                   <Route path="/laboratory/trace/:specimenId" element={<TraceSampleOriginPage />} />
+                </Route>
+
+                <Route element={<ProtectedRoute allowedRoles={[LAB, MANAGER, DOCTOR]} />}>
+                  <Route path="/laboratory/sample-timeline" element={<SampleTimelinePage />} />
                 </Route>
 
                 <Route element={<ProtectedRoute allowedRoles={[ADMIN, MANAGER]} />}>

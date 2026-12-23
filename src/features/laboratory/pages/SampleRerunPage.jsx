@@ -6,7 +6,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { RotateCw, ArrowLeft, AlertTriangle, CheckCircle2, Info, TestTube2, Microscope, Stethoscope, X } from 'lucide-react';
 import TablePagination, { usePagination } from '../../../components/ui/TablePagination';
 import {
@@ -34,8 +34,9 @@ const RERUN_REASON_LABELS = {
 
 export default function SampleRerunPage() {
     const navigate = useNavigate();
+    const { id: routeSampleId } = useParams();
     const [searchParams] = useSearchParams();
-    const targetSampleId = searchParams.get("sampleId") || "";
+    const targetSampleId = routeSampleId || searchParams.get("sampleId") || "";
 
     const currentUser = React.useMemo(() => {
         try {
@@ -451,8 +452,8 @@ export default function SampleRerunPage() {
                                         </thead>
                                         <tbody>
                                             {(() => {
-                                                const matchedReq = (rerunRequests || []).find((r) =>
-                                                    r.specimenId === sampleDetails.specimenId || r.specimenId === specimenIdInput
+                                                const matchedReq = (openReruns || []).find((r) =>
+                                                    r.specimenId === sampleDetails.specimenId || r.specimenId === targetSampleId
                                                 );
                                                 const origStr = matchedReq?.originalValue || sampleDetails.currentResult?.split("=")[1]?.trim() || "—";
                                                 const rerunStr = matchedReq?.rerunValue || "";

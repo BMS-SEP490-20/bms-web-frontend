@@ -121,10 +121,10 @@ export default function AlertThresholdViolationPage() {
         if (!searchQuery.trim()) return alerts;
         const q = searchQuery.toLowerCase();
         return alerts.filter(a =>
-            a.deviceId.toLowerCase().includes(q) ||
-            a.deviceName.toLowerCase().includes(q) ||
-            a.location.toLowerCase().includes(q) ||
-            (a.resolutionNotes && a.resolutionNotes.toLowerCase().includes(q))
+            String(a.deviceId || "").toLowerCase().includes(q) ||
+            String(a.deviceName || "").toLowerCase().includes(q) ||
+            String(a.location || "").toLowerCase().includes(q) ||
+            String(a.resolutionNotes || "").toLowerCase().includes(q)
         );
     }, [alerts, searchQuery]);
 

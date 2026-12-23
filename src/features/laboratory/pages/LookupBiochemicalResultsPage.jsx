@@ -97,7 +97,8 @@ export default function LookupBiochemicalResultsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentUser = getStoredUser();
-  const canNotify = hasRole(currentUser, ROLES.LAB, ROLES.MANAGER);
+  const canNotify = hasRole(currentUser, ROLES.DOCTOR, ROLES.MANAGER);
+  const canFetchLabQueue = hasRole(currentUser, ROLES.LAB, ROLES.MANAGER);
   const canApprove = hasRole(currentUser, ROLES.DOCTOR);
 
   const initialQuery =
@@ -119,7 +120,7 @@ export default function LookupBiochemicalResultsPage() {
     try {
       const [res, samplesRes] = await Promise.all([
         lookupTestResults({}),
-        canNotify
+        canFetchLabQueue
           ? api.get('/laboratory/samples/queue', { params: { page: 1, pageSize: 100 } }).catch(() => null)
           : Promise.resolve(null)
       ]);
@@ -162,7 +163,7 @@ export default function LookupBiochemicalResultsPage() {
     } finally {
       setLoading(false);
     }
-  }, [canNotify]);
+  }, [canFetchLabQueue]);
 
   useEffect(() => {
     loadResults();

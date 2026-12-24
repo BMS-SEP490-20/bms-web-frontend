@@ -718,6 +718,7 @@ export default function DoctorConsolePage() {
         doctorConclusion: clinicalConclusion?.trim() || null,
         treatmentAdvice: treatmentAdvice?.trim() || null,
         followUpDate: followUpDate?.trim() || null,
+        patientEmail: patientEmail?.trim() || null,
       };
       const isUnsigned = (tr) => {
         const st = String(tr.status || '').toUpperCase();
